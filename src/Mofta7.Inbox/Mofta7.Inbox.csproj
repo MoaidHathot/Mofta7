@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Host-independent operator inbox for pending sign-ins and approvals, audit, notifications and grant management.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Coordination/Mofta7.Coordination.csproj" />
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+  </ItemGroup>
+</Project>

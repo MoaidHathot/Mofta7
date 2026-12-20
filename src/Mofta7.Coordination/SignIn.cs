@@ -56,13 +56,15 @@ internal sealed class SignIns(TokenSource source, ISignInHandler? handler, Coord
         lock (_gate)
         {
             if (options.GroupSignIns && source.SignInVersion != version) return;
-            flight = options.GroupSignIns && _active != null ? _active : new(stop => RunAsync(context, stop));
+            flight = options.GroupSignIns && _active is { IsCompleted: false } current
+                ? current : new(stop => RunAsync(context, stop));
             if (options.GroupSignIns) _active = flight;
             flight.Count++;
         }
         try
         {
             await LogAsync(AccessStage.AwaitingSignIn, context).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             var answer = await flight.Work.WaitAsync(ct).ConfigureAwait(false);
             await LogAsync(AccessStage.SignedIn, context, answer.Reviewer).ConfigureAwait(false);
         }

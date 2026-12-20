@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Single-owner SQLite approval store, opt-in automatic review settings and audit journal for Mofta7.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Inbox/Mofta7.Inbox.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+</Project>

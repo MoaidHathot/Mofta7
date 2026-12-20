@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Composable authentication for .NET agents. Fluent DI for Entra, OAuth, caching, optional approvals, coordination, inbox and SQLite.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Entra/Mofta7.Entra.csproj" />
+    <ProjectReference Include="../Mofta7.OAuth/Mofta7.OAuth.csproj" />
+    <ProjectReference Include="../Mofta7.Sqlite/Mofta7.Sqlite.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+</Project>

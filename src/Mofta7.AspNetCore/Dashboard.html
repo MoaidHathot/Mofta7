@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mofta7 · Access inbox</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#172d2a;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;padding:3rem 1.3rem;margin:auto}header,nav,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}h1{font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-.04em;margin:0}
+h2{font-size:1.1rem;margin:0}p{margin:.4rem 0;color:#405a56}small{font-weight:700;letter-spacing:.12em;color:#006c58}
+nav{margin-top:2rem;border-bottom:1px solid #cad5d2;padding-bottom:.75rem}button{cursor:pointer;font:inherit;font-size:.92rem;font-weight:600;
+border:1px solid #c0cecb;border-radius:.6rem;padding:.52rem .92rem;background:white;color:#23413e}
+button:focus-visible{outline:3px solid #df9026;outline-offset:2px}button:hover{border-color:#006c58}button:disabled{opacity:.55;cursor:wait}
+button[aria-pressed=true],.primary{background:#006c58;color:white;border-color:#006c58}.danger,#error{color:#a32835}
+article{overflow-wrap:anywhere;background:white;border:1px solid #dce4e1;padding:1.35rem;border-radius:1rem;margin:1rem 0}
+.actions{margin-top:1rem}.tag{font-size:.8rem;border-radius:1rem;background:#e2f3ed;color:#095643;padding:.25rem .7rem;font-weight:650}
+summary{cursor:pointer;font-size:.92rem;color:#006c58}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem}#error:empty{display:none}
+</style>
+</head>
+<body><main>
+<header><div><small>MOFTA7 / مفتاح</small><h1>Access inbox</h1></div><div id="mode"></div></header>
+<p>Review application access and start sign-in when your identity provider requires it.</p>
+<nav aria-label="Access views"><button id="pending">Pending</button><button id="grants">Saved rules</button><button id="history">Activity</button></nav>
+<p role="alert" id="error"></p><section id="items" aria-live="polite">Connecting…</section>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const api=location.pathname.replace(/\/$/,'')+'/api', el=id=>document.getElementById(id);
+let tab='pending', snapshot, before='', busy=false, serial=0, timer;
+function node(tag,text,style){const n=document.createElement(tag);n.textContent=text??'';if(style)n.className=style;return n}
+function button(text,click,style){const b=node('button',text,style);b.onclick=click;return b}
+function show(data){
+  for(const id of ['pending','grants','history'])el(id).setAttribute('aria-pressed',String(id===tab));
+  el('pending').textContent=`Pending (${data.pending.length})`;
+  el('mode').replaceChildren(node('span',data.autoApprove?'Auto-approve on':'Manual review','tag'));
+  if(data.allowsAutoApproval)el('mode').append(' ',button(data.autoApprove?'Switch off':'Enable auto-approve',()=>{
+    if(data.autoApprove||confirm('Allow every eligible pending and future request once? Sign-in still requires you.'))
+      act('/auto-approve/'+!data.autoApprove,'PUT');
+  }));
+  const items=el('items'); items.replaceChildren();
+  if(!data[tab].length)items.append(node('article',tab==='pending'?'No requests waiting for you.':tab==='grants'?'No active rules.':'No events on this page.'));
+  for(const entry of data[tab]){
+    const row=entry.event??entry, c=row.context, card=node('article'), heading=node('div','','row');
+    const state=row.kind??row.stage??(row.sessionOnly?'This session':row.expiresAt?'Expires '+new Date(row.expiresAt).toLocaleString():'Until revoked');
+    heading.append(node('h2',c?`${c.resource} · ${c.action}`:'Inbox settings'),node('span',state,'tag'));card.append(heading);
+    if(c){card.append(node('p',`${c.application} · ${c.account?.displayName??'No account selected'} · ${c.purpose}`));
+      if(tab!=='history')card.append(node('p','Capabilities: '+c.capabilities.join(', ')),node('p','Scopes: '+(c.scopes.join(', ')||'Provider defaults')),node('p',c.endpoint));}
+    if(row.at)card.append(node('p',[new Date(row.at).toLocaleString(),row.decision,row.reviewer,row.error].filter(Boolean).join(' · ')));
+    const details=node('details'); details.append(node('summary','Details'),node('pre',JSON.stringify(row,null,2)));card.append(details);
+    const actions=node('div','','actions');
+    if(tab==='pending'){
+      const decide=value=>act(`/requests/${row.id}/${value}`,'POST');
+      if(row.kind==='SignIn')actions.append(button('Sign in',()=>decide('sign-in'),'primary'));
+      else{actions.append(button('Allow once',()=>decide('allow-once'),'primary'));
+        const r=row.remember;
+        const label={Session:'this session',Duration:'for '+r.duration,Absolute:'until '+r.expiresAt,UntilRevoked:'until revoked'}[r.kind];
+        if(label)actions.append(button('Remember '+label,()=>decide('remember')));}
+      actions.append(button('Deny',()=>decide('deny'),'danger'));
+    }else if(tab==='grants')actions.append(button('Revoke',()=>act('/grants/'+row.id,'DELETE'),'danger'));
+    if(actions.childElementCount)card.append(actions);items.append(card);
+  }
+  if(tab==='history'){
+    if(before)items.append(button('Newest',()=>{before='';load()}));
+    if(data.history.length===50)items.append(button('Older',()=>{before='?before='+data.history.at(-1).sequence;load()}));
+  }
+}
+async function load(){
+  clearTimeout(timer);if(busy)return;const ticket=++serial;
+  try{
+    const res=await fetch(api+before,{cache:'no-store',redirect:'error',mode:'same-origin'});
+    if(!res.ok)throw Error();const data=await res.json();if(ticket!==serial)return;
+    const next=JSON.stringify(data)+tab+before;if(snapshot!==next){show(data);snapshot=next}
+    el('error').textContent='';
+  }catch{if(ticket===serial){snapshot=null;el('items').replaceChildren();el('mode').replaceChildren();el('error').textContent='Inbox unavailable. Check your operator session.'}}
+  finally{if(ticket===serial)timer=setTimeout(load,3000)}
+}
+async function act(path,method){
+  if(busy)return;busy=true;serial++;clearTimeout(timer);snapshot=null;
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+    const res=await fetch(api+path,{method,redirect:'error',mode:'same-origin',headers:{'X-Mofta7-Operator':'1'}});
+    if(!res.ok)throw Error();
+  }catch{alert('Action not confirmed. Check the latest state before deciding again.')}
+  finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);load()}
+}
+for(const id of ['pending','grants','history'])el(id).onclick=()=>{tab=id;before='';load()};
+load();
+</script></body></html>
