@@ -10,6 +10,13 @@
 *.userosscache
 *.sln.docstates
 *.env
+*.account.json
+*.db
+*.db-*
+*.local.json
+*.pfx
+*.pem
+.mofta7/
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mofta7.Core/Mofta7.Core.csproj" />
+    <Project Path="src/Mofta7.Entra/Mofta7.Entra.csproj" />
+    <Project Path="src/Mofta7.OAuth/Mofta7.OAuth.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mofta7.Tests/Mofta7.Tests.csproj" />
+  </Folder>
+</Solution>

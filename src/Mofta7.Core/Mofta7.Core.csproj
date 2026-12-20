@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Provider-neutral token acquisition, account binding and optional caching for .NET applications and agents.</Description>
+    <RootNamespace>Mofta7</RootNamespace>
+  </PropertyGroup>
+</Project>

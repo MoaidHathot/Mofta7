@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Delegated Entra sign-in and protected token persistence for Mofta7, powered by Azure.Identity.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Core/Mofta7.Core.csproj" />
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Core" />
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+  </ItemGroup>
+</Project>

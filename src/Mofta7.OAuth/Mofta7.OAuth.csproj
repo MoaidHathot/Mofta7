@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>OAuth 2.0 client credentials provider for Mofta7, powered by Duende IdentityModel.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Core/Mofta7.Core.csproj" />
+    <PackageReference Include="Duende.IdentityModel" />
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+  </ItemGroup>
+</Project>
