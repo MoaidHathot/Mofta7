@@ -1,0 +1,151 @@
+name: Release
+run-name: Release Mofta7 ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version in Directory.Build.props
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: mofta7-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      github.repository == 'MoaidHathot/Mofta7' && github.repository_id == '1503838053' &&
+      github.ref == 'refs/heads/main' && github.ref_type == 'branch'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate release version and tag
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+          if ($version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z' -or $version -cne $env:VERSION) {
+            throw 'Input must match the repository version.'
+          }
+          $existing = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v$version" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify tags.' }
+          foreach ($tag in $existing) {
+            if ($tag.ref -ceq "refs/tags/v$version" -and $tag.object.sha -cne $env:GITHUB_SHA) { throw 'Tag exists on a different commit.' }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build, test and verify a clean package install
+        shell: pwsh
+        run: ./scripts/verify.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: mofta7-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/packages/${{ steps.version.outputs.version }}/*.nupkg
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      # No checkout or package execution in the job that can request a publishing identity.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: packages
+          merge-multiple: true
+      - name: Confirm package set
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          test -n "$NUGET_USER"
+          ids=(Mofta7.Core Mofta7.Entra Mofta7.OAuth Mofta7.Http Mofta7.Policies Mofta7.Coordination Mofta7.Inbox Mofta7.Sqlite Mofta7.AspNetCore Mofta7.Mcp Mofta7)
+          files=(packages/*.nupkg)
+          test "${#files[@]}" = "${#ids[@]}"
+          for id in "${ids[@]}"; do
+            test -s "packages/$id.$VERSION.nupkg"
+            echo "packages/$id.$VERSION.nupkg" >> "$RUNNER_TEMP/release-packages"
+          done
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish in dependency order
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          while IFS= read -r package; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done < "$RUNNER_TEMP/release-packages"
+
+  verify-published:
+    needs: [package, publish]
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: artifacts/packages/${{ needs.package.outputs.version }}
+          merge-multiple: true
+      - name: Verify publicly served binaries and run the downstream app
+        shell: pwsh
+        run: ./scripts/verify-packages.ps1 -Published
+
+  release:
+    needs: [package, verify-published]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: packages
+          merge-multiple: true
+      - name: Tag and release the tested commit
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" --silent; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)" = "$GITHUB_SHA"
+          fi
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "v$VERSION" packages/*.nupkg --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Mofta7 $VERSION" --generate-notes "${flags[@]}"

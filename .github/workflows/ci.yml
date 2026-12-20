@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build, test and verify a clean package install
+        shell: pwsh
+        run: ./scripts/verify.ps1
+      - name: Check formatting
+        run: dotnet format whitespace Mofta7.slnx --no-restore --verify-no-changes
+      - name: Exercise the operator dashboard
+        if: runner.os == 'Linux'
+        run: |
+          dotnet dev-certs https
+          python3 -m venv "$RUNNER_TEMP/ui"
+          "$RUNNER_TEMP/ui/bin/pip" install playwright==1.58.0
+          "$RUNNER_TEMP/ui/bin/python" -m playwright install --with-deps chromium --only-shell
+          "$RUNNER_TEMP/ui/bin/python" scripts/verify-dashboard.py
