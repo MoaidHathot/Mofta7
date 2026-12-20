@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Mofta7.Entra/Mofta7.Entra.csproj" />
     <ProjectReference Include="../../src/Mofta7.OAuth/Mofta7.OAuth.csproj" />
+    <ProjectReference Include="../../src/Mofta7.Coordination/Mofta7.Coordination.csproj" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

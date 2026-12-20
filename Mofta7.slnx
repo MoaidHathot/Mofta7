@@ -3,6 +3,8 @@
     <Project Path="src/Mofta7.Core/Mofta7.Core.csproj" />
     <Project Path="src/Mofta7.Entra/Mofta7.Entra.csproj" />
     <Project Path="src/Mofta7.OAuth/Mofta7.OAuth.csproj" />
+    <Project Path="src/Mofta7.Policies/Mofta7.Policies.csproj" />
+    <Project Path="src/Mofta7.Coordination/Mofta7.Coordination.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mofta7.Tests/Mofta7.Tests.csproj" />

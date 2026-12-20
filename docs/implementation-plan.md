@@ -22,3 +22,4 @@ Start from the MIT repository at `790919d`. Deliver the SDK in this repository. 
 ## Review log
 
 1. Core builds without package references. The review added exact scope validation on OAuth responses and rejected unsupported Azure proof-of-possession requests. Tests use a fake clock, an SDK credential double and real Duende requests against an in-memory handler. Central package versions and a .NET 10 SDK pin keep builds independent of the machine's default SDK.
+2. All 18 tests pass after adding approval and coordination. Authorization checks also run at dispatch, a policy change can retire a lease, and the user-configurable scope cannot erase account, target, initiator or capability boundaries. Session grants are isolated from durable storage. Single-flight sign-in is per coordinator; use one per trust domain. Next: test the concrete inbox with concurrent decisions and storage recovery.
