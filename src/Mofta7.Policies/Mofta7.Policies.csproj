@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Composable approval policies, lifetimes, scopes, reviews and revocable grants for Mofta7.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../Mofta7.Core/Mofta7.Core.csproj" />
-  </ItemGroup>
-</Project>

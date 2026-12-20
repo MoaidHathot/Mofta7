@@ -1,6 +1,6 @@
-# Integrating an existing host (0.2)
+# Integrating an existing host
 
-An application with its own transport, reviewer authentication and UI can adopt individual packages. For example, [Orchestra](https://github.com/MoaidHathot/Orchestra) uses `Mofta7.Core`, `Mofta7.Entra`, `Mofta7.Policies`, `Mofta7.Coordination`, `Mofta7.Inbox` and `Mofta7.Sqlite` with its existing MCP proxy. No dependency on the host or its MCP version flows back into the SDK.
+An application with its own transport, reviewer authentication and UI can adopt individual packages. For example, [Orchestra](https://github.com/MoaidHathot/Orchestra) uses `Mofta7`, `Mofta7.Entra` and `Mofta7.Sqlite` with its existing MCP proxy. Core is transitive. No dependency on the host or its MCP version flows back into the SDK. See [upgrading](upgrading.md) for the 0.2 → 0.3 package changes.
 
 ## Wiring one operator domain
 
@@ -33,7 +33,7 @@ await lease.RequireAsync("read", ct);
 
 Here `provider` implements `IAuthenticationProvider`, and `validateConnectionAsync` is a host-supplied `Func<AccessLease, CancellationToken, Task>`. In a separate authenticated operator handler, read `inbox.Pending` and pass the selected challenge's `Id` to `TryDecide`. `Context.RequestId` identifies the attempt and `GroupId` groups the UI; neither is a decision handle. Keep leases and credentials inside the trusted host.
 
-## Verification gates for the Orchestra adoption
+## Verification gates for the original Orchestra adoption (0.2)
 
 1. Extend Entra persistence with a host-controlled cache identity and a replaceable account-selection store. Validate with an existing SDK record and an injected credential. Keep token encryption and refresh with Azure.Identity.
 2. Carry non-secret attribution through policy, review, credential renewal and audit. Provide per-participant visibility and cancellation during shared interactive sign-in, plus a validation callback before Ready. Test with concurrent callers, late joiners and revoked grants.

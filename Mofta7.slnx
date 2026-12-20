@@ -3,13 +3,9 @@
     <Project Path="src/Mofta7.Core/Mofta7.Core.csproj" />
     <Project Path="src/Mofta7.Entra/Mofta7.Entra.csproj" />
     <Project Path="src/Mofta7.OAuth/Mofta7.OAuth.csproj" />
-    <Project Path="src/Mofta7.Policies/Mofta7.Policies.csproj" />
-    <Project Path="src/Mofta7.Coordination/Mofta7.Coordination.csproj" />
-    <Project Path="src/Mofta7.Inbox/Mofta7.Inbox.csproj" />
     <Project Path="src/Mofta7.Sqlite/Mofta7.Sqlite.csproj" />
     <Project Path="src/Mofta7.AspNetCore/Mofta7.AspNetCore.csproj" />
     <Project Path="src/Mofta7/Mofta7.csproj" />
-    <Project Path="src/Mofta7.Http/Mofta7.Http.csproj" />
     <Project Path="src/Mofta7.Mcp/Mofta7.Mcp.csproj" />
   </Folder>
   <Folder Name="/samples/">

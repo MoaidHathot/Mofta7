@@ -25,32 +25,21 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14"
         }
       },
-      "mofta7.coordination": {
+      "mofta7": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.2.0, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.core": {
         "type": "Project"
       },
-      "mofta7.http": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.policies": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "CentralTransitive",
         "requested": "[10.0.16, )",
-        "resolved": "10.0.14",
-        "contentHash": "QtpQzuSZVyTPCuHW058yCs9Nj0394uUkNyFHS813nOmK9UgUdBdaprJ5PPsBgsQIpxADTsTkbaMMonykem6qdw=="
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       }
     }
   }

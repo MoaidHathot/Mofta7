@@ -5,13 +5,13 @@
 | Use case | Minimal dependencies | Host responsibility |
 | --- | --- | --- |
 | Bring your own identity SDK | `Mofta7.Core` | Implement `IAuthenticationProvider`, optionally `IInteractiveProvider`. |
-| Background service identity | `Mofta7.OAuth`, optionally `Mofta7.Http` | Supply client ID, token endpoint and an async secret resolver. |
+| Background service identity | `Mofta7.OAuth` | Supply client ID, token endpoint and an async secret resolver. |
 | Desktop user | `Mofta7.Entra` | Supply a tenant, public client, delegated scopes and an explicit sign-in action. |
-| Approve an operation without tokens | `Mofta7.Policies` | Construct trusted `AccessContext`, call `ApproveAsync`, recheck the permit at dispatch. |
-| Agent with approvals | `Mofta7.Coordination` + provider + transport | Reuse a coordinator, supply the operation metadata and enforce its lease. |
-| Shared operator UI | `Mofta7` + `Mofta7.AspNetCore` | Provide operator authentication, HTTPS and the operator authorization policy. |
+| Approve an operation without tokens | `Mofta7` | Construct trusted `AccessContext`, call `ApproveAsync`, recheck the permit at dispatch. |
+| Agent with approvals | `Mofta7` + provider, optionally `Mofta7.Mcp` | Reuse a coordinator, supply the operation metadata and enforce its lease. |
+| Shared operator UI | `Mofta7.AspNetCore`, optionally `Mofta7.Sqlite` | Provide operator authentication, HTTPS and the operator authorization policy. |
 
-All packages target .NET 10. Reference just the individual packages to avoid the DI bundle's provider and SQLite dependencies. The DI builder registers singletons for one trust domain; use explicit instances for separate domains.
+All packages target .NET 10. `Mofta7.Core` has no package dependencies. The primary `Mofta7` package depends only on Core and DI abstractions. The DI builder registers singletons for one trust domain; use explicit instances for separate domains. See [upgrading from 0.2](upgrading.md) for the package and binary compatibility changes.
 
 ## Token management
 
@@ -90,6 +90,8 @@ The inbox's bulk setting requires `InboxOptions.AllowAutoApproval = true` and a 
 One coordinator shares an interactive flow among concurrent requests by default. `GroupSignIns = false` requests independent interactions. Each caller has a separate cancellation token and audit correlation. The last departing waiter cancels the shared flow. `RequestTimeout` applies per admission or credential acquisition; `InteractionTimeout` bounds the provider interaction after confirmation. Null uses caller cancellation only. `VerifyTokenOnAdmission` defaults to true; set false for lazy credential checks. A policy or provider error propagates. On `InteractionRequired` with a handler, one explicit sign-in can resume credential acquisition once before dispatch; the tool call is never retried by Mofta7.
 
 ## Inbox, storage and notifications
+
+This example uses `Mofta7`, `Mofta7.Entra` and `Mofta7.Sqlite`. The integration packages provide their registration extensions under `using Mofta7;`. For a custom journal, `AddJournal<TJournal>` registers a single container-owned instance implementing `IApprovalStore`, `IApprovalModeStore` and `IAuditLog`. Each role can also be supplied independently.
 
 ```csharp
 services.AddMofta7()

@@ -2,26 +2,14 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
-      "mofta7.coordination": {
+      "mofta7": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.2.0, )"
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.core": {
         "type": "Project"
-      },
-      "mofta7.inbox": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Coordination": "[0.2.0, )"
-        }
-      },
-      "mofta7.policies": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
-        }
       }
     }
   }

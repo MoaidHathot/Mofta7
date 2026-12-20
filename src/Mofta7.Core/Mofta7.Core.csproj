@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Provider-neutral token acquisition, account binding and optional caching for .NET applications and agents.</Description>
+    <Description>Dependency-free token acquisition, account binding, caching and endpoint-bound HTTP bearer transport for .NET.</Description>
     <RootNamespace>Mofta7</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+    <InternalsVisibleTo Include="M365Agent.Tests" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,19 @@
+using System.Runtime.CompilerServices;
+using Mofta7.Coordination;
+
+[assembly: TypeForwardedTo(typeof(AccessCoordinator))]
+[assembly: TypeForwardedTo(typeof(AccessLease))]
+[assembly: TypeForwardedTo(typeof(AccessStage))]
+[assembly: TypeForwardedTo(typeof(AccessTelemetry))]
+[assembly: TypeForwardedTo(typeof(AuditEvent))]
+[assembly: TypeForwardedTo(typeof(AuditRow))]
+[assembly: TypeForwardedTo(typeof(CompositeAuditSink))]
+[assembly: TypeForwardedTo(typeof(CoordinationOptions))]
+[assembly: TypeForwardedTo(typeof(DelegateSignInHandler))]
+[assembly: TypeForwardedTo(typeof(IAuditLog))]
+[assembly: TypeForwardedTo(typeof(IAuditSink))]
+[assembly: TypeForwardedTo(typeof(IGroupedSignInHandler))]
+[assembly: TypeForwardedTo(typeof(ISignInHandler))]
+[assembly: TypeForwardedTo(typeof(MemoryAuditLog))]
+[assembly: TypeForwardedTo(typeof(SignInAnswer))]
+[assembly: TypeForwardedTo(typeof(SignInInteraction))]

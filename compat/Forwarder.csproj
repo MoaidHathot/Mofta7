@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built once per retired assembly by verify-upgrade.ps1. Never a NuGet dependency. -->
+  <PropertyGroup>
+    <AssemblyName>$(LegacyName)</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(LegacyName).cs" />
+    <PackageReference Include="Mofta7.Core" Version="[$(Mofta7Version)]" Condition="'$(LegacyName)' == 'Mofta7.Http'" />
+    <PackageReference Include="Mofta7" Version="[$(Mofta7Version)]" Condition="'$(LegacyName)' != 'Mofta7.Http'" />
+  </ItemGroup>
+</Project>

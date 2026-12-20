@@ -130,10 +130,11 @@
         "resolved": "4.5.0",
         "contentHash": "wLBKzFnDCxP12VL9ANydSYhk59fC4cvOr9ypYQLPnAj48NQIhqnjdD2yhP8yEKyBJEjERWS9DisKL7rX5eU25Q=="
       },
-      "mofta7.coordination": {
+      "mofta7": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.2.0, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.core": {
@@ -144,27 +145,14 @@
         "dependencies": {
           "Azure.Core": "[1.65.1, )",
           "Azure.Identity": "[1.21.0, )",
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.http": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.mcp": {
         "type": "Project",
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.1, )",
-          "Mofta7.Coordination": "[0.2.0, )",
-          "Mofta7.Http": "[0.2.0, )"
-        }
-      },
-      "mofta7.policies": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
+          "Mofta7": "[0.3.0, )"
         }
       },
       "Azure.Core": {

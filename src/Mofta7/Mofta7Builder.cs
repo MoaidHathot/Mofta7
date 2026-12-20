@@ -1,11 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mofta7.Coordination;
-using Mofta7.Entra;
 using Mofta7.Inbox;
-using Mofta7.OAuth;
 using Mofta7.Policies;
-using Mofta7.Sqlite;
 
 namespace Mofta7;
 
@@ -20,14 +17,17 @@ public static class Mofta7Registration
     }
 }
 
-public sealed class Mofta7Builder
+public sealed class Mofta7Builder : IProviderBuilder<Mofta7Builder>
 {
     private string? _directory;
+    string? IProviderBuilder<Mofta7Builder>.ProtectedCacheDirectory => _directory;
     private TimeSpan? _refreshBefore;
     private ApprovalOptions? _approvals;
     private CoordinationOptions _coordination = new();
     private bool _audit;
-    private bool _persistMode;
+    private Func<IServiceProvider, IApprovalStore>? _grants;
+    private Func<IServiceProvider, IApprovalModeStore>? _mode;
+    private Func<IServiceProvider, IAuditLog>? _history;
     private readonly IServiceCollection _services;
 
     internal Mofta7Builder(IServiceCollection services)
@@ -47,18 +47,7 @@ public sealed class Mofta7Builder
         return this;
     }
 
-    public Mofta7Builder AddEntra(TokenTarget target, EntraOptions options) =>
-        AddProvider(_ => new EntraProvider(target, options with
-        {
-            ProtectedCacheDirectory = options.ProtectedCacheDirectory ?? _directory
-        }));
-
-    public Mofta7Builder AddClientCredentials(TokenTarget target, Uri tokenEndpoint, string clientId,
-        Func<CancellationToken, ValueTask<string>> secret, string application) =>
-        AddProvider(s => new ClientCredentialsProvider(target, tokenEndpoint, clientId, secret, application,
-            s.GetRequiredService<TimeProvider>()));
-
-    /// <summary>Enable Azure.Identity protected persistence for Entra registrations. The directory stores account selection metadata.</summary>
+    /// <summary>Set the default directory for providers supporting OS-protected token persistence.</summary>
     public Mofta7Builder UseProtectedTokenCache(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
@@ -86,7 +75,7 @@ public sealed class Mofta7Builder
     {
         _approvals = options ?? new();
         _services.TryAddSingleton(s => new ApprovalGate(_approvals, s.GetService<IApprovalReviewer>(),
-            s.GetService<IApprovalStore>() ?? s.GetService<SqliteJournal>(), s.GetRequiredService<TimeProvider>()));
+            s.GetService<IApprovalStore>() ?? _grants?.Invoke(s), s.GetRequiredService<TimeProvider>()));
         return this;
     }
 
@@ -94,7 +83,7 @@ public sealed class Mofta7Builder
     {
         if (_approvals == null) AddApprovals();
         _services.AddSingleton(s => new AuthenticationInbox((options ?? new()) with { Clock = s.GetRequiredService<TimeProvider>() },
-            s.GetService<IApprovalModeStore>() ?? (_persistMode ? s.GetService<SqliteJournal>() : null),
+            s.GetService<IApprovalModeStore>() ?? _mode?.Invoke(s),
             ResolveAudit(s), s.GetServices<INotificationSink>()));
         _services.TryAddSingleton<IApprovalReviewer>(s => s.GetRequiredService<AuthenticationInbox>());
         if (handleSignIn) _services.TryAddSingleton<ISignInHandler>(s => s.GetRequiredService<AuthenticationInbox>());
@@ -103,10 +92,17 @@ public sealed class Mofta7Builder
         return this;
     }
 
-    public Mofta7Builder AddSqliteStore(string directory, bool persistAutoApproval = false)
+    /// <summary>Register one container-owned journal. Explicit service overrides take precedence.
+    /// History still requires AddAudit and persisting the operator's mode is separately opt-in.</summary>
+    public Mofta7Builder AddJournal<TJournal>(Func<IServiceProvider, TJournal> factory, bool persistAutoApproval = false)
+        where TJournal : class, IApprovalStore, IApprovalModeStore, IAuditLog
     {
-        _persistMode = persistAutoApproval;
-        _services.AddSingleton(s => new SqliteJournal(directory, s.GetRequiredService<TimeProvider>()));
+        _services.AddSingleton(factory);
+        // Resolve the same singleton for each role, without registering multiple disposable aliases.
+        Func<IServiceProvider, TJournal> resolve = static s => s.GetRequiredService<TJournal>();
+        _grants = resolve;
+        _history = resolve;
+        _mode = persistAutoApproval ? resolve : null;
         return this;
     }
 
@@ -122,7 +118,7 @@ public sealed class Mofta7Builder
         return this;
     }
 
-    /// <summary>Enable history. Uses a registered IAuditLog, the SQLite journal, or a bounded memory log, in that order.</summary>
+    /// <summary>Enable history. Uses a registered IAuditLog, the configured journal, or a bounded memory log, in that order.</summary>
     public Mofta7Builder AddAudit(int memoryCapacity = 1024)
     {
         _audit = true;
@@ -131,7 +127,7 @@ public sealed class Mofta7Builder
     }
 
     private IAuditLog? ResolveHistory(IServiceProvider s) => s.GetService<IAuditLog>() ??
-        (_audit ? (IAuditLog?)s.GetService<SqliteJournal>() ?? s.GetRequiredService<MemoryAuditLog>() : null);
+        (_audit ? _history?.Invoke(s) ?? s.GetRequiredService<MemoryAuditLog>() : null);
 
     private IAuditSink? ResolveAudit(IServiceProvider s)
     {

@@ -7,14 +7,6 @@
         "resolved": "10.0.16",
         "contentHash": "7Fwh7T05No/iZs7TrNhld6/un77sPV7I5sPW3liBQRtmdEMUGS+tpb6IutuvZ0ylpqBYFvuY/hPCUTswVweFQA=="
       },
-      "Microsoft.Data.Sqlite.Core": {
-        "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "urQtOA8DwfmcgTXWWyXznvk1UkVkYDz8it3AT/6G6EZ5CREjBnPUFnX0OTB43qVeLRYau5ns1CZy5xsi9VA5zw==",
-        "dependencies": {
-          "SQLitePCLRaw.core": "2.1.14"
-        }
-      },
       "Microsoft.Extensions.AI.Abstractions": {
         "type": "Transitive",
         "resolved": "10.11.0",
@@ -42,33 +34,6 @@
         "resolved": "8.14.0",
         "contentHash": "iwbCpSjD3ehfTwBhtSNEtKPK0ICun6ov7Ibx6ISNA9bfwIyzI2Siwyi9eJFCJBwxowK9xcA1mj+jBWiigeqgcQ=="
       },
-      "SQLitePCLRaw.bundle_e_sqlite3": {
-        "type": "Transitive",
-        "resolved": "2.1.14",
-        "contentHash": "Y6K7m+7ODFmGwAC/ApJY3c68Rq4WPgoIj4GOceagaTow5tLzaJwD9invSWzU8bSMTcKOR101a1ZaU0LQ5SoX/Q==",
-        "dependencies": {
-          "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
-          "SQLitePCLRaw.provider.e_sqlite3": "2.1.14"
-        }
-      },
-      "SQLitePCLRaw.core": {
-        "type": "Transitive",
-        "resolved": "2.1.14",
-        "contentHash": "LqyPmc38sTnZGivatrJ918DhnohR4SUg+I+9ps+nYrh3VC1sRakjpbJfiRLHRstRT7O9l+BOP/zser8vw+qPPw=="
-      },
-      "SQLitePCLRaw.lib.e_sqlite3": {
-        "type": "Transitive",
-        "resolved": "2.1.14",
-        "contentHash": "h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g=="
-      },
-      "SQLitePCLRaw.provider.e_sqlite3": {
-        "type": "Transitive",
-        "resolved": "2.1.14",
-        "contentHash": "53lrHTKoz5jCmwUjiiYD/mZUr34XCAk+Cd2T5fBrCGs7zI956cBSouWoX5owO67QA45YlzsWKSUJE/Ajc5h1bQ==",
-        "dependencies": {
-          "SQLitePCLRaw.core": "2.1.14"
-        }
-      },
       "System.ClientModel": {
         "type": "Transitive",
         "resolved": "1.17.1",
@@ -90,21 +55,13 @@
       "mofta7": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Entra": "[0.2.0, )",
-          "Mofta7.OAuth": "[0.2.0, )",
-          "Mofta7.Sqlite": "[0.2.0, )"
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Inbox": "[0.2.0, )"
-        }
-      },
-      "mofta7.coordination": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Policies": "[0.2.0, )"
+          "Mofta7": "[0.3.0, )"
         }
       },
       "mofta7.core": {
@@ -115,47 +72,14 @@
         "dependencies": {
           "Azure.Core": "[1.65.1, )",
           "Azure.Identity": "[1.21.0, )",
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.http": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.inbox": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Coordination": "[0.2.0, )"
+          "Mofta7.Core": "[0.3.0, )"
         }
       },
       "mofta7.mcp": {
         "type": "Project",
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.1, )",
-          "Mofta7.Coordination": "[0.2.0, )",
-          "Mofta7.Http": "[0.2.0, )"
-        }
-      },
-      "mofta7.oauth": {
-        "type": "Project",
-        "dependencies": {
-          "Duende.IdentityModel": "[8.1.0, )",
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.policies": {
-        "type": "Project",
-        "dependencies": {
-          "Mofta7.Core": "[0.2.0, )"
-        }
-      },
-      "mofta7.sqlite": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Data.Sqlite": "[10.0.16, )",
-          "Mofta7.Inbox": "[0.2.0, )"
+          "Mofta7": "[0.3.0, )"
         }
       },
       "Azure.Core": {
@@ -178,23 +102,6 @@
         "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
         "dependencies": {
           "Azure.Core": "1.53.0"
-        }
-      },
-      "Duende.IdentityModel": {
-        "type": "CentralTransitive",
-        "requested": "[8.1.0, )",
-        "resolved": "8.1.0",
-        "contentHash": "ncmC2ISg0efTqY74xI6gaLKlv4mErT5ruYK262dkSnAv07g9qYC2++q7AWWs1FyP2c0YZ6LvUtcoJmxZqYyVrA=="
-      },
-      "Microsoft.Data.Sqlite": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "98azstUy8QV2x7su+vY6fTRiEDBny1kBd+v+TzXbI0gIt7PfTHoSFh/jrPKKsWCqWSNNm91d0LxK5A5gUcLWmQ==",
-        "dependencies": {
-          "Microsoft.Data.Sqlite.Core": "10.0.16",
-          "SQLitePCLRaw.bundle_e_sqlite3": "2.1.14",
-          "SQLitePCLRaw.core": "2.1.14"
         }
       },
       "ModelContextProtocol.Core": {

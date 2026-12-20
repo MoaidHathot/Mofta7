@@ -59,7 +59,9 @@ jobs:
         id: upload
         with:
           name: mofta7-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/packages/${{ steps.version.outputs.version }}/*.nupkg
+          path: |
+            artifacts/packages/${{ steps.version.outputs.version }}/*.nupkg
+            artifacts/packages/${{ steps.version.outputs.version }}/Mofta7.Forwarders.*.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -83,9 +85,10 @@ jobs:
           NUGET_USER: ${{ vars.NUGET_USER }}
         run: |
           test -n "$NUGET_USER"
-          ids=(Mofta7.Core Mofta7.Entra Mofta7.OAuth Mofta7.Http Mofta7.Policies Mofta7.Coordination Mofta7.Inbox Mofta7.Sqlite Mofta7.AspNetCore Mofta7.Mcp Mofta7)
+          ids=(Mofta7.Core Mofta7 Mofta7.Entra Mofta7.OAuth Mofta7.Sqlite Mofta7.AspNetCore Mofta7.Mcp)
           files=(packages/*.nupkg)
           test "${#files[@]}" = "${#ids[@]}"
+          test -s "packages/Mofta7.Forwarders.$VERSION.zip"
           for id in "${ids[@]}"; do
             test -s "packages/$id.$VERSION.nupkg"
             echo "packages/$id.$VERSION.nupkg" >> "$RUNNER_TEMP/release-packages"
@@ -147,5 +150,6 @@ jobs:
           fi
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "v$VERSION" packages/*.nupkg --verify-tag --repo "$GITHUB_REPOSITORY" \
-            --title "Mofta7 $VERSION" --generate-notes "${flags[@]}"
+          gh release create "v$VERSION" packages/*.nupkg "packages/Mofta7.Forwarders.$VERSION.zip" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Mofta7 $VERSION" --generate-notes "${flags[@]}" \
+            --notes "See the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/upgrading.md) for package replacements, optional integrations and binary compatibility."

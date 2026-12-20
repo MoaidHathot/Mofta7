@@ -10,6 +10,10 @@ try
     var services = new ServiceCollection();
     services.AddMofta7()
         .AddProvider(_ => new LocalIdentity())
+        .AddEntra(new("interactive", new("https://example.invalid/interactive"), ["read"]),
+            new(Guid.NewGuid(), Guid.NewGuid(), "application"))
+        .AddClientCredentials(new("machine", new("https://example.invalid/machine"), ["read"]),
+            new("https://example.invalid/token"), "client", _ => throw new InvalidOperationException(), "application")
         .UseMemoryTokenCache()
         .AddApprovals(new() { Remember = RememberPolicy.For(TimeSpan.FromHours(4)) })
         .AddSqliteStore(directory.FullName)
@@ -17,7 +21,10 @@ try
         .AddInbox();
     await using var provider = services.BuildServiceProvider();
     var ops = provider.GetRequiredService<InboxOperations>();
-    var access = provider.GetRequiredService<Mofta7Client>().Access("example");
+    var client = provider.GetRequiredService<Mofta7Client>();
+    if (client.Names.Count() != 3 || await client.Tokens("interactive").GetAccountAsync() != null ||
+        await client.Tokens("machine").GetAccountAsync() == null) throw new Exception("Provider registration failed");
+    var access = client.Access("example");
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
     var run = access.AuthorizeAsync(new("smoke", "first", "lookup", ["read"]), timeout.Token);
     if (!ops.Inbox.Decide(ops.Inbox.Pending.Single().Id, InboxDecision.Remember, "operator"))

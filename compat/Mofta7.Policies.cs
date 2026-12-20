@@ -1,0 +1,21 @@
+using System.Runtime.CompilerServices;
+using Mofta7.Policies;
+
+[assembly: TypeForwardedTo(typeof(AccessContext))]
+[assembly: TypeForwardedTo(typeof(AccessRequest))]
+[assembly: TypeForwardedTo(typeof(ApprovalAnswer))]
+[assembly: TypeForwardedTo(typeof(ApprovalChallenge))]
+[assembly: TypeForwardedTo(typeof(ApprovalDecision))]
+[assembly: TypeForwardedTo(typeof(ApprovalGate))]
+[assembly: TypeForwardedTo(typeof(ApprovalGrant))]
+[assembly: TypeForwardedTo(typeof(ApprovalOptions))]
+[assembly: TypeForwardedTo(typeof(ApprovalPermit))]
+[assembly: TypeForwardedTo(typeof(ApprovalPolicy))]
+[assembly: TypeForwardedTo(typeof(ApprovalRequirement))]
+[assembly: TypeForwardedTo(typeof(DelegateReviewer))]
+[assembly: TypeForwardedTo(typeof(IApprovalPolicy))]
+[assembly: TypeForwardedTo(typeof(IApprovalReviewer))]
+[assembly: TypeForwardedTo(typeof(IApprovalStore))]
+[assembly: TypeForwardedTo(typeof(MemoryApprovalStore))]
+[assembly: TypeForwardedTo(typeof(RememberPolicy))]
+[assembly: TypeForwardedTo(typeof(RetentionKind))]

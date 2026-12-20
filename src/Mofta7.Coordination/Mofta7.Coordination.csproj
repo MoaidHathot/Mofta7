@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Coordinate explicit sign-ins, admission, audit and scoped execution leases with Mofta7.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../Mofta7.Policies/Mofta7.Policies.csproj" />
-  </ItemGroup>
-</Project>

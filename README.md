@@ -9,6 +9,8 @@ Mofta7 (Arabic for *key*) helps a host acquire tokens, pause work for an operato
 
 **Authentication and approval are independent.** A saved approval does not extend a token's life. An automatic decision can authorize application access; only an explicit sign-in can open a browser. Consent, MFA, Conditional Access and server permissions still apply.
 
+**New in 0.3:** seven packages. `Mofta7.Core` includes the HTTP handler. `Mofta7` includes approvals, coordination, the inbox and DI. Install only the integrations you need. [Upgrading from 0.2](https://github.com/MoaidHathot/Mofta7/blob/main/docs/upgrading.md) covers package replacements, DI helpers and binary plug-ins.
+
 ## Pick a starting point
 
 - [GitHub Copilot SDK + Microsoft 365](https://github.com/MoaidHathot/Mofta7/tree/main/samples/M365Agent): choose Calendar, Copilot, Me, Mail, Teams or hosted Work IQ. Run `--check` to verify discovery before using a model.
@@ -22,7 +24,6 @@ Requires .NET 10. For a desktop or CLI using a registered Entra public client:
 
 ```sh
 dotnet add package Mofta7.Entra
-dotnet add package Mofta7.Http
 ```
 
 ```csharp
@@ -54,6 +55,7 @@ Register `http://localhost/` as a mobile/desktop redirect or configure `EntraOpt
 
 ```sh
 dotnet add package Mofta7
+dotnet add package Mofta7.Entra
 dotnet add package Mofta7.Mcp
 dotnet add package Mofta7.AspNetCore
 ```
@@ -103,17 +105,15 @@ An approval covers the exact named capabilities for **one operation**, which may
 
 | Package | Adds |
 | --- | --- |
-| [Mofta7.Core](https://www.nuget.org/packages/Mofta7.Core) | No NuGet dependencies. Provider contracts, token source, account binding, optional memory cache. |
+| [Mofta7.Core](https://www.nuget.org/packages/Mofta7.Core) | No NuGet dependencies. Provider contracts, token source, account binding, memory cache and endpoint-bound HTTP bearer transport. |
+| [Mofta7](https://www.nuget.org/packages/Mofta7) | Core plus approval policies, grants, sign-in coordination, leases, operator inbox, notifications, audit, telemetry and fluent DI. |
 | [Mofta7.Entra](https://www.nuget.org/packages/Mofta7.Entra) | Azure.Identity browser sign-in, protected persistence and an Azure `TokenCredential` adapter. |
 | [Mofta7.OAuth](https://www.nuget.org/packages/Mofta7.OAuth) | OAuth 2.0 client credentials using Duende IdentityModel. |
-| [Mofta7.Policies](https://www.nuget.org/packages/Mofta7.Policies) | Custom and built-in policies, review, grant storage, expiration and revocation. |
-| [Mofta7.Coordination](https://www.nuget.org/packages/Mofta7.Coordination) | Shared sign-in, cancellable waits, leases, audit and OpenTelemetry-compatible instrumentation. |
-| [Mofta7.Inbox](https://www.nuget.org/packages/Mofta7.Inbox) | Operator decisions, pending requests, notifications and optional bulk approvals. |
 | [Mofta7.Sqlite](https://www.nuget.org/packages/Mofta7.Sqlite) | Durable grants, mode settings and audit history for one local operator domain. |
-| [Mofta7.Http](https://www.nuget.org/packages/Mofta7.Http) | Endpoint-bound bearer transport for either a token source or an approved lease. |
 | [Mofta7.Mcp](https://www.nuget.org/packages/Mofta7.Mcp) | Authenticated Streamable HTTP, verified discovery and exact tool enforcement. |
 | [Mofta7.AspNetCore](https://www.nuget.org/packages/Mofta7.AspNetCore) | Protected operator API and optional embedded browser dashboard. |
-| [Mofta7](https://www.nuget.org/packages/Mofta7) | Convenience DI builder with both providers, policies, coordination, inbox and SQLite. Add transport and web packages separately. |
+
+Entra and OAuth providers each depend on Core and their own provider SDK. SQLite, MCP and ASP.NET Core depend on the primary SDK. For example, an Entra MCP agent can install `Mofta7.Entra` and `Mofta7.Mcp` together without pulling in SQLite, the OAuth adapter or a web framework.
 
 ## Build and verify
 

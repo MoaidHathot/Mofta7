@@ -12,6 +12,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Mofta7" Version="[$(Mofta7Version)]" />
+    <PackageReference Include="Mofta7.Entra" Version="[$(Mofta7Version)]" />
+    <PackageReference Include="Mofta7.OAuth" Version="[$(Mofta7Version)]" />
+    <PackageReference Include="Mofta7.Sqlite" Version="[$(Mofta7Version)]" />
     <PackageReference Include="Mofta7.Mcp" Version="[$(Mofta7Version)]" />
     <PackageReference Include="Mofta7.AspNetCore" Version="[$(Mofta7Version)]" />
   </ItemGroup>

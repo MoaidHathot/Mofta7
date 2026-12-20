@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../Mofta7.Inbox/Mofta7.Inbox.csproj" />
+    <ProjectReference Include="../Mofta7/Mofta7.csproj" />
     <EmbeddedResource Include="Dashboard.html" />
   </ItemGroup>
 </Project>
