@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mofta7.Entra/Mofta7.Entra.csproj" />
+    <ProjectReference Include="../../src/Mofta7.Mcp/Mofta7.Mcp.csproj" />
+    <PackageReference Include="Microsoft.Copilot.SDK" />
+    <InternalsVisibleTo Include="M365Agent.Tests" />
+  </ItemGroup>
+</Project>

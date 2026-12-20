@@ -30,7 +30,8 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         _owner = new FileStream(Path.Combine(root, "owner.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         _db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(root, "mofta7.db"), Pooling = false
+            DataSource = Path.Combine(root, "mofta7.db"),
+            Pooling = false
         }.ToString());
         try
         {
@@ -63,7 +64,7 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         using var query = Command("""
             SELECT event FROM audit WHERE seq IN (SELECT MAX(seq) FROM audit WHERE attempt IS NOT NULL GROUP BY attempt)
             AND json_extract(event,'$.stage') IN ('Checking','AwaitingSignIn','SigningIn','SignedIn','Evaluating',
-              'AwaitingApproval','Reviewed','Approved','TokenRequested')
+              'AwaitingApproval','Reviewed','Approved','TokenRequested','Discovering','Invoking')
             """);
         var unfinished = new List<AuditEvent>();
         using (var reader = query.ExecuteReader())
@@ -74,7 +75,7 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
     private void Append(AuditEvent entry)
     {
         using var cmd = Command("INSERT INTO audit(attempt,event) VALUES($attempt,$event)",
-            ("$attempt", entry.Context?.RequestId.ToString("N")), ("$event", JsonSerializer.Serialize(entry, Json)));
+            ("$attempt", (entry.ActivityId ?? entry.Context?.RequestId)?.ToString("N")), ("$event", JsonSerializer.Serialize(entry, Json)));
         cmd.ExecuteNonQuery();
     }
 

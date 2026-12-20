@@ -103,9 +103,12 @@ public class AuthenticationTests
             Assert.NotNull(settings.Last().AuthenticationRecord);
             Assert.Null(await Open(options with { Application = "other" }).GetAccountAsync());
             Assert.Null(await Open(options with { TenantId = Guid.NewGuid() }).GetAccountAsync());
+            Assert.Null(await Open(options with { AuthorityHost = AzureAuthorityHosts.AzureGovernment }).GetAccountAsync());
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.SignInAsync(new(true)).AsTask());
             Assert.Equal(signedIn, await first.GetAccountAsync());
             await File.WriteAllTextAsync(file.FullName, "corrupt");
+            Assert.Null(await first.GetAccountAsync());
+            await File.WriteAllTextAsync(file.FullName, JsonSerializer.Serialize(new { tenantId = options.TenantId, clientId = options.ClientId }));
             Assert.Null(await first.GetAccountAsync());
             var memory = Open(options with { ProtectedCacheDirectory = null });
             await memory.SignInAsync();
@@ -164,8 +167,12 @@ public class AuthenticationTests
             Interactions++;
             using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new
             {
-                version = "1.0", username = "fixture@example.test", authority = "https://login.microsoftonline.com/",
-                homeAccountId = "p1", tenantId = options.TenantId, clientId = options.ClientId
+                version = "1.0",
+                username = "fixture@example.test",
+                authority = "https://login.microsoftonline.com/",
+                homeAccountId = "p1",
+                tenantId = options.TenantId,
+                clientId = options.ClientId
             }));
             return Task.FromResult(AuthenticationRecord.Deserialize(stream, ct));
         }

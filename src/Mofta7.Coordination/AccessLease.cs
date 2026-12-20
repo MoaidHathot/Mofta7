@@ -33,12 +33,30 @@ public sealed class AccessLease : IBearerSource, IDisposable
         catch (Mofta7Exception) { Dispose(); throw; }
     }
 
-    public async ValueTask<BearerToken> GetTokenAsync(CancellationToken cancellationToken = default)
+    public ValueTask<BearerToken> GetTokenAsync(CancellationToken cancellationToken = default) =>
+        GetTokenAsync(true, cancellationToken);
+
+    /// <summary>For best-effort transport teardown. Apply all access checks, but never start a new interaction.</summary>
+    public ValueTask<BearerToken> GetTokenSilentlyAsync(CancellationToken cancellationToken = default) =>
+        GetTokenAsync(false, cancellationToken);
+
+    private async ValueTask<BearerToken> GetTokenAsync(bool canResume, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
-        try { return await _owner.GetTokenAsync(this, linked.Token).ConfigureAwait(false); }
+        try { return await _owner.GetTokenAsync(this, canResume, linked.Token).ConfigureAwait(false); }
         catch (Mofta7Exception ex) when (ex.Error is AuthError.AccountChanged or AuthError.Denied or AuthError.Revoked or AuthError.PolicyBlocked)
         { Dispose(); throw; }
+    }
+
+    /// <summary>Report a host-side discovery or invocation without recording any arguments or response content.</summary>
+    public ValueTask ReportAsync(Guid activityId, AccessStage stage, string? capability = null, AuthError? error = null)
+    {
+        if (stage is not (AccessStage.Discovering or AccessStage.Discovered or AccessStage.Invoking or
+            AccessStage.Succeeded or AccessStage.Failed or AccessStage.Cancelled))
+            throw new ArgumentOutOfRangeException(nameof(stage));
+        if (capability != null && !Context.Capabilities.Contains(capability, StringComparer.Ordinal))
+            throw new Mofta7Exception(AuthError.CapabilityDenied);
+        return _owner.ReportAsync(this, activityId, capability, stage, error);
     }
 
     public void Dispose()

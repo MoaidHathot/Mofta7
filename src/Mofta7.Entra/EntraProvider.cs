@@ -9,6 +9,7 @@ namespace Mofta7.Entra;
 public sealed record EntraOptions(Guid TenantId, Guid ClientId, string Application)
 {
     public Uri RedirectUri { get; init; } = new("http://localhost/");
+    public Uri AuthorityHost { get; init; } = AzureAuthorityHosts.AzurePublicCloud;
     public string? ProtectedCacheDirectory { get; init; }
 }
 
@@ -28,6 +29,10 @@ public sealed class EntraProvider : IInteractiveProvider
         Func<InteractiveBrowserCredentialOptions, InteractiveBrowserCredential> factory)
     {
         var redirect = options.RedirectUri;
+        var authority = options.AuthorityHost;
+        if (!authority.IsAbsoluteUri || authority.Scheme != Uri.UriSchemeHttps || authority.UserInfo.Length != 0 ||
+            authority.AbsolutePath != "/" || authority.Query.Length != 0 || authority.Fragment.Length != 0)
+            throw new ArgumentException("Provide an HTTPS Entra authority host.", nameof(options));
         if (options.ClientId == Guid.Empty || options.TenantId == Guid.Empty || target.Scopes.IsEmpty ||
             !redirect.IsAbsoluteUri || redirect.Scheme != Uri.UriSchemeHttp || !redirect.IsLoopback ||
             redirect.UserInfo.Length != 0 || redirect.Query.Length != 0 || redirect.Fragment.Length != 0)
@@ -37,7 +42,7 @@ public sealed class EntraProvider : IInteractiveProvider
         _options = options;
         _factory = factory;
         var directory = options.ProtectedCacheDirectory is null ? null : Path.GetFullPath(options.ProtectedCacheDirectory);
-        Partition = Metadata.Fingerprint("entra", Metadata.Required(options.Application), options.TenantId,
+        Partition = Metadata.Fingerprint("entra", Metadata.Required(options.Application), authority.AbsoluteUri, options.TenantId,
             options.ClientId, redirect.AbsoluteUri, directory);
         _cacheName = "Mofta7-" + Metadata.Fingerprint(Partition, target.Endpoint.AbsoluteUri, target.Scopes);
         if (directory != null) _recordPath = Path.Combine(directory, _cacheName + ".account.json");
@@ -51,6 +56,7 @@ public sealed class EntraProvider : IInteractiveProvider
         ClientId = _options.ClientId.ToString(),
         TenantId = _options.TenantId.ToString(),
         RedirectUri = _options.RedirectUri,
+        AuthorityHost = _options.AuthorityHost,
         DisableAutomaticAuthentication = true,
         AuthenticationRecord = record,
         TokenCachePersistenceOptions = _recordPath == null ? null : new()
@@ -73,6 +79,15 @@ public sealed class EntraProvider : IInteractiveProvider
         try
         {
             using var stream = new FileStream(_recordPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            // The SDK's HomeAccountId getter assumes the record contained a non-null account ID.
+            // Treat an incomplete, oversized or malformed file like a missing selection.
+            if (stream.Length is 0 or > 65536) return null;
+            using var doc = JsonDocument.Parse(stream);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("homeAccountId", out var home) || home.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(home.GetString()) ||
+                doc.RootElement.EnumerateObject().GroupBy(p => p.Name).Any(g => g.Count() > 1)) return null;
+            stream.Position = 0;
             return AuthenticationRecord.Deserialize(stream, ct);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException

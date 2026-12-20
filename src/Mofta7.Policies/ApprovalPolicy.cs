@@ -68,7 +68,8 @@ public sealed record ApprovalAnswer(ApprovalDecision Decision, string Reviewer);
 
 public interface IApprovalReviewer
 {
-    /// <summary>Only return an answer from a trusted reviewer. Stop displaying this request on cancellation.</summary>
+    /// <summary>Only accept trusted decisions. On cancellation promptly retire unanswered prompts and throw with the supplied token.
+    /// If a decision has already been accepted, return it even when another operation has just saved a matching rule.</summary>
     Task<ApprovalAnswer> ReviewAsync(ApprovalChallenge challenge, CancellationToken cancellationToken);
 }
 

@@ -5,13 +5,15 @@ namespace Mofta7.Coordination;
 public enum AccessStage
 {
     Checking, AwaitingSignIn, SigningIn, SignedIn, Evaluating, AwaitingApproval, Reviewed, Approved,
-    Ready, TokenRequested, TokenAcquired, Failed, Cancelled, Interrupted, GrantRevoked, ApprovalModeChanged
+    Ready, TokenRequested, TokenAcquired, Failed, Cancelled, Interrupted, GrantRevoked, ApprovalModeChanged,
+    Discovering, Discovered, Invoking, Succeeded
 }
 
 /// <summary>Only trusted operation metadata belongs in the audit stream. No arguments, prompts, credentials or provider messages.</summary>
 public sealed record AuditEvent(DateTimeOffset At, AccessStage Stage, AccessContext? Context = null,
     ApprovalDecision? Decision = null, string? Reviewer = null, Guid? GrantId = null,
-    AuthError? Error = null, int? ProviderCode = null, Guid? CorrelationId = null, bool? AutoApprove = null);
+    AuthError? Error = null, int? ProviderCode = null, Guid? CorrelationId = null, bool? AutoApprove = null,
+    string? Capability = null, Guid? ActivityId = null);
 
 public interface IAuditSink
 {

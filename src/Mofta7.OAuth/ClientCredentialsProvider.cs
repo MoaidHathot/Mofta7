@@ -14,7 +14,8 @@ public sealed class ClientCredentialsProvider : IAuthenticationProvider, IDispos
     public ClientCredentialsProvider(TokenTarget target, Uri tokenEndpoint, string clientId,
         Func<CancellationToken, ValueTask<string>> secret, string application, TimeProvider? clock = null)
         : this(target, tokenEndpoint, clientId, secret, application,
-            new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }, clock) { }
+            new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }, clock)
+    { }
 
     internal ClientCredentialsProvider(TokenTarget target, Uri tokenEndpoint, string clientId,
         Func<CancellationToken, ValueTask<string>> secret, string application, HttpMessageHandler handler, TimeProvider? clock = null)
@@ -41,13 +42,14 @@ public sealed class ClientCredentialsProvider : IAuthenticationProvider, IDispos
         var secret = await _secret(cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrEmpty(secret)) throw new Mofta7Exception(AuthError.AuthenticationFailed);
         var now = _clock.GetUtcNow();
-        var response = await _http.RequestClientCredentialsTokenAsync(new()
+        using var request = new ClientCredentialsTokenRequest
         {
             Address = _tokenEndpoint.AbsoluteUri,
             ClientId = _client.Id,
             ClientSecret = secret,
             Scope = string.Join(' ', Target.Scopes)
-        }, cancellationToken).ConfigureAwait(false);
+        };
+        using var response = await _http.RequestClientCredentialsTokenAsync(request, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (response.IsError || string.IsNullOrWhiteSpace(response.AccessToken) || response.ExpiresIn <= 0 ||
             (response.Scope != null && !Target.Scopes.ToHashSet(StringComparer.Ordinal).SetEquals(

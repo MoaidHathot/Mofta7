@@ -71,11 +71,11 @@ public sealed class AccessCoordinator
         }
     }
 
-    internal async ValueTask<BearerToken> GetTokenAsync(AccessLease lease, CancellationToken cancellationToken)
+    internal async ValueTask<BearerToken> GetTokenAsync(AccessLease lease, bool canResume, CancellationToken cancellationToken)
     {
         using var timer = Deadline();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timer?.Token ?? default);
-        try { return await AcquireAsync(lease, true, linked.Token).ConfigureAwait(false); }
+        try { return await AcquireAsync(lease, canResume, linked.Token).ConfigureAwait(false); }
         catch (Exception error)
         {
             await FailureAsync(lease.Context, error, timer, cancellationToken).ConfigureAwait(false);
@@ -112,6 +112,11 @@ public sealed class AccessCoordinator
     }
 
     private CancellationTokenSource? Deadline() => _options.RequestTimeout is { } timeout ? new(timeout, _options.Clock) : null;
+
+    internal ValueTask ReportAsync(AccessLease lease, Guid activityId, string? capability, AccessStage stage,
+        AuthError? error) => _audit?.WriteAsync(new(_options.Clock.GetUtcNow(), stage, lease.Context,
+            lease.Permit?.Decision, lease.Permit?.Reviewer, lease.Permit?.Grant?.Id, error,
+            Capability: capability, ActivityId: activityId), CancellationToken.None) ?? default;
 
     private ValueTask LogAsync(AccessContext context, AccessStage stage, ApprovalPermit? permit = null, Mofta7Exception? failure = null) =>
         _audit?.WriteAsync(new(_options.Clock.GetUtcNow(), stage, context, permit?.Decision, permit?.Reviewer, permit?.Grant?.Id,

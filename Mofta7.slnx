@@ -9,8 +9,15 @@
     <Project Path="src/Mofta7.Sqlite/Mofta7.Sqlite.csproj" />
     <Project Path="src/Mofta7.AspNetCore/Mofta7.AspNetCore.csproj" />
     <Project Path="src/Mofta7/Mofta7.csproj" />
+    <Project Path="src/Mofta7.Http/Mofta7.Http.csproj" />
+    <Project Path="src/Mofta7.Mcp/Mofta7.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/M365Agent/M365Agent.csproj" />
+    <Project Path="samples/AccessBroker/AccessBroker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mofta7.Tests/Mofta7.Tests.csproj" />
+    <Project Path="tests/M365Agent.Tests/M365Agent.Tests.csproj" />
   </Folder>
 </Solution>

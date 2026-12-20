@@ -9,6 +9,30 @@ public class CoordinationTests
     internal static readonly DelegateReviewer Remember = new((_, _) => Task.FromResult(new ApprovalAnswer(ApprovalDecision.Remember, "op")));
 
     [Fact]
+    public async Task AcceptedDenialSurvivesConcurrentRememberWhileTheReviewerFinishesRecordingIt()
+    {
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reviewer = new DelegateReviewer(async (challenge, ct) =>
+        {
+            if (challenge.Context.OperationId == "other") return new(ApprovalDecision.Remember, "operator");
+            using var registration = ct.Register(() => retired.TrySetResult());
+            await finish.Task;
+            return new(ApprovalDecision.Deny, "operator");
+        });
+        var identity = new TestIdentity();
+        var gate = new ApprovalGate(new() { Remember = RememberPolicy.Session }, reviewer);
+        var service = new AccessCoordinator(new(identity), gate);
+        var denied = service.AuthorizeAsync(Read());
+        using var other = await service.AuthorizeAsync(Read("other"));
+        await retired.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        finish.SetResult();
+        var failure = await Assert.ThrowsAsync<Mofta7Exception>(() => denied.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(AuthError.Denied, failure.Error);
+        Assert.Equal(1, identity.Acquisitions);
+    }
+
+    [Fact]
     public async Task NoReviewPolicyCannotTurnCachedCredentialsIntoAccess()
     {
         var id = new TestIdentity();

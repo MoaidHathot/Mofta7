@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Verified, exactly allowlisted Streamable HTTP tool access for agents with the official MCP C# SDK and Mofta7.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Http/Mofta7.Http.csproj" />
+    <ProjectReference Include="../Mofta7.Coordination/Mofta7.Coordination.csproj" />
+    <PackageReference Include="ModelContextProtocol.Core" />
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+    <InternalsVisibleTo Include="M365Agent.Tests" />
+  </ItemGroup>
+</Project>

@@ -20,6 +20,7 @@ summary{cursor:pointer;font-size:.92rem;color:#006c58}pre{white-space:pre-wrap;o
 <body><main>
 <header><div><small>MOFTA7 / مفتاح</small><h1>Access inbox</h1></div><div id="mode"></div></header>
 <p>Review application access and start sign-in when your identity provider requires it.</p>
+<button id="alerts" hidden>Enable browser alerts</button>
 <nav aria-label="Access views"><button id="pending">Pending</button><button id="grants">Saved rules</button><button id="history">Activity</button></nav>
 <p role="alert" id="error"></p><section id="items" aria-live="polite">Connecting…</section>
 </main>
@@ -27,9 +28,21 @@ summary{cursor:pointer;font-size:.92rem;color:#006c58}pre{white-space:pre-wrap;o
 'use strict';
 const api=location.pathname.replace(/\/$/,'')+'/api', el=id=>document.getElementById(id);
 let tab='pending', snapshot, before='', busy=false, serial=0, timer;
+let alerts=false, previous=new Set();
+if('Notification' in window && window.isSecureContext){
+  el('alerts').hidden=false;
+  el('alerts').onclick=async()=>{
+    alerts=!alerts && await Notification.requestPermission()==='granted';
+    el('alerts').textContent=alerts?'Disable browser alerts':'Enable browser alerts';
+  };
+}
 function node(tag,text,style){const n=document.createElement(tag);n.textContent=text??'';if(style)n.className=style;return n}
 function button(text,click,style){const b=node('button',text,style);b.onclick=click;return b}
 function show(data){
+  if(alerts && document.hidden && data.pending.some(p=>!previous.has(p.id))){
+    try{new Notification('Mofta7 · Access needs review',{tag:'mofta7-inbox'})}catch{alerts=false;el('alerts').hidden=true}
+  }
+  previous=new Set(data.pending.map(p=>p.id));
   for(const id of ['pending','grants','history'])el(id).setAttribute('aria-pressed',String(id===tab));
   el('pending').textContent=`Pending (${data.pending.length})`;
   el('mode').replaceChildren(node('span',data.autoApprove?'Auto-approve on':'Manual review','tag'));

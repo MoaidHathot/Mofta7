@@ -76,7 +76,7 @@ public sealed class ApprovalGate
         var scope = Scope(context, lifetime);
         var challenge = new ApprovalChallenge(context, scope, lifetime, flexible);
         if (lifetime.Kind == RetentionKind.Disabled)
-            return ResolveOnce(challenge, await ReviewAsync(challenge, cancellationToken).ConfigureAwait(false));
+            return ResolveOnce(challenge, await ReviewAsync(challenge, cancellationToken, cancellationToken).ConfigureAwait(false));
 
         var session = lifetime.Kind == RetentionKind.Session;
         var store = Store(session);
@@ -96,17 +96,21 @@ public sealed class ApprovalGate
         try
         {
             using var pending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var review = ReviewAsync(challenge, pending.Token);
+            // A newly saved grant retires *unanswered* prompts. If the reviewer already accepted a
+            // denial, it must be allowed to finish recording it even when another caller saves first.
+            var review = ReviewAsync(challenge, pending.Token, cancellationToken);
             await Task.WhenAny(review, group.Saved.Task).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (!review.IsCompleted)
+            if (!review.IsCompleted) await pending.CancelAsync().ConfigureAwait(false);
+            ApprovalAnswer answer;
+            try { answer = await review.ConfigureAwait(false); }
+            catch (OperationCanceledException ex) when (group.Saved.Task.IsCompletedSuccessfully &&
+                !cancellationToken.IsCancellationRequested && pending.IsCancellationRequested && ex.CancellationToken == pending.Token)
             {
-                await pending.CancelAsync().ConfigureAwait(false);
                 var shared = await group.Saved.Task.ConfigureAwait(false);
                 return Permit(context, ApprovalDecision.SavedGrant, shared.Reviewer, shared);
             }
 
-            var answer = await review.ConfigureAwait(false);
             if (answer.Decision != ApprovalDecision.Remember) return ResolveOnce(challenge, answer);
             await _serial.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -138,11 +142,11 @@ public sealed class ApprovalGate
         }
     }
 
-    private async Task<ApprovalAnswer> ReviewAsync(ApprovalChallenge challenge, CancellationToken ct)
+    private async Task<ApprovalAnswer> ReviewAsync(ApprovalChallenge challenge, CancellationToken reviewToken, CancellationToken caller)
     {
         if (_reviewer == null) throw new Mofta7Exception(AuthError.Denied);
-        var answer = await _reviewer.ReviewAsync(challenge, ct).WaitAsync(ct).ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
+        var answer = await _reviewer.ReviewAsync(challenge, reviewToken).WaitAsync(caller).ConfigureAwait(false);
+        caller.ThrowIfCancellationRequested();
         return answer;
     }
 

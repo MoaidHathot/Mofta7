@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Endpoint-bound HTTP bearer transport for Mofta7 token sources and scoped leases.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mofta7.Core/Mofta7.Core.csproj" />
+    <InternalsVisibleTo Include="Mofta7.Tests" />
+    <InternalsVisibleTo Include="M365Agent.Tests" />
+  </ItemGroup>
+</Project>

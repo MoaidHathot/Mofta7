@@ -30,7 +30,8 @@ public sealed class WebhookNotifications : INotificationSink, IAsyncDisposable
     private long _failures;
 
     public WebhookNotifications(Uri destination, int capacity = 128) : this(destination,
-        new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }, capacity) { }
+        new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }, capacity)
+    { }
 
     internal WebhookNotifications(Uri destination, HttpMessageHandler handler, int capacity)
     {
