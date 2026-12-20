@@ -72,6 +72,11 @@ public class AuthenticationTests
         await Assert.ThrowsAsync<Mofta7Exception>(() => azure.GetTokenAsync(new(["write"]), default).AsTask());
         Assert.Equal(0, provider.Acquisitions);
         Assert.Equal("synthetic-1", (await azure.GetTokenAsync(new(["read"]), default)).Token);
+        var pinned = new BoundTokenCredential(source, provider.Current!.Id);
+        provider.Current = new("another-account");
+        var switched = await Assert.ThrowsAsync<Mofta7Exception>(() => pinned.GetTokenAsync(new(["read"]), default).AsTask());
+        Assert.Equal(AuthError.AccountChanged, switched.Error);
+        Assert.Equal(1, provider.Acquisitions);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.GetTokenAsync(new(true)).AsTask());
     }
 
@@ -116,6 +121,61 @@ public class AuthenticationTests
             Assert.Equal("synthetic", (await memory.GetTokenAsync()).Reveal());
         }
         finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task ExistingCacheIdentityRestoresSelectionWithoutInteractionAndCanUseCustomStorage()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = new TestIdentity().Target;
+            var store = new SelectionStore();
+            var options = new EntraOptions(Guid.NewGuid(), Guid.NewGuid(), "client")
+            {
+                ProtectedCacheDirectory = dir.FullName,
+                CacheNameFactory = identity => "host-" + Metadata.Fingerprint(identity.Target.Endpoint, identity.TenantId,
+                    identity.ClientId, identity.RedirectUri, identity.Target.Scopes),
+                AccountStore = store
+            };
+            var sdk = new FakeAzure(options);
+            var name = "host-" + Metadata.Fingerprint(target.Endpoint, options.TenantId, options.ClientId, options.RedirectUri, target.Scopes);
+            store.Selections[name] = IdentityModelFactory.AuthenticationRecord("fixture@example.test", "login.microsoftonline.com",
+                "p1", options.TenantId.ToString(), options.ClientId.ToString());
+            var provider = new EntraProvider(target, options, settings =>
+            {
+                Assert.Equal(name, settings.TokenCachePersistenceOptions.Name);
+                Assert.False(settings.TokenCachePersistenceOptions.UnsafeAllowUnencryptedStorage);
+                Assert.True(settings.DisableAutomaticAuthentication);
+                return sdk;
+            });
+            var source = new TokenSource(provider);
+            Assert.Equal("p1", provider.SelectedAccount()!.Id);
+            Assert.Equal("p1", (await source.GetTokenAsync()).AccountId);
+            Assert.Equal(0, sdk.Interactions);
+            Assert.Null(new EntraProvider(target, options with { ClientId = Guid.NewGuid() }).SelectedAccount());
+            Assert.Null(new EntraProvider(target, options with { TenantId = Guid.NewGuid(), CacheNameFactory = _ => name }).SelectedAccount());
+            await source.SignInAsync();
+            Assert.Equal(1, store.Writes);
+            Assert.Single(store.Selections);
+            Assert.Empty(dir.GetFiles());
+            Assert.Throws<ArgumentException>(() => new EntraProvider(target, options with { CacheNameFactory = _ => "../other" }));
+            Assert.Throws<ArgumentException>(() => new EntraProvider(target, options with { ProtectedCacheDirectory = null }));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private sealed class SelectionStore : IEntraAccountStore
+    {
+        public readonly Dictionary<string, AuthenticationRecord> Selections = [];
+        public int Writes;
+        public AuthenticationRecord? Read(string cacheName, CancellationToken ct) => Selections.GetValueOrDefault(cacheName);
+        public ValueTask WriteAsync(string cacheName, AuthenticationRecord record, CancellationToken ct)
+        {
+            Writes++;
+            Selections[cacheName] = record;
+            return ValueTask.CompletedTask;
+        }
     }
 
     [Fact]

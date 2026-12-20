@@ -11,13 +11,17 @@ public sealed record EntraOptions(Guid TenantId, Guid ClientId, string Applicati
     public Uri RedirectUri { get; init; } = new("http://localhost/");
     public Uri AuthorityHost { get; init; } = AzureAuthorityHosts.AzurePublicCloud;
     public string? ProtectedCacheDirectory { get; init; }
+    /// <summary>For compatibility with a host's existing OS-protected namespace. Derive a unique name per identity and target.</summary>
+    public Func<EntraCacheIdentity, string>? CacheNameFactory { get; init; }
+    /// <summary>Overrides the metadata file store when protected persistence is enabled. Store only the SDK account record.</summary>
+    public IEntraAccountStore? AccountStore { get; init; }
 }
 
 /// <summary>Delegated, single-tenant public client. Only SignInAsync can launch the system browser.</summary>
 public sealed class EntraProvider : IInteractiveProvider
 {
     private readonly EntraOptions _options;
-    private readonly string? _recordPath;
+    private readonly IEntraAccountStore? _store;
     private readonly string _cacheName;
     private readonly Func<InteractiveBrowserCredentialOptions, InteractiveBrowserCredential> _factory;
     private sealed record Session(AuthenticationRecord Record, InteractiveBrowserCredential Credential);
@@ -25,9 +29,13 @@ public sealed class EntraProvider : IInteractiveProvider
 
     public EntraProvider(TokenTarget target, EntraOptions options) : this(target, options, o => new(o)) { }
 
-    internal EntraProvider(TokenTarget target, EntraOptions options,
+    /// <summary>Supply a trusted SDK factory for testing or host integration. It must honor silent acquisition and storage settings.</summary>
+    public EntraProvider(TokenTarget target, EntraOptions options,
         Func<InteractiveBrowserCredentialOptions, InteractiveBrowserCredential> factory)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(factory);
         var redirect = options.RedirectUri;
         var authority = options.AuthorityHost;
         if (!authority.IsAbsoluteUri || authority.Scheme != Uri.UriSchemeHttps || authority.UserInfo.Length != 0 ||
@@ -44,8 +52,17 @@ public sealed class EntraProvider : IInteractiveProvider
         var directory = options.ProtectedCacheDirectory is null ? null : Path.GetFullPath(options.ProtectedCacheDirectory);
         Partition = Metadata.Fingerprint("entra", Metadata.Required(options.Application), authority.AbsoluteUri, options.TenantId,
             options.ClientId, redirect.AbsoluteUri, directory);
-        _cacheName = "Mofta7-" + Metadata.Fingerprint(Partition, target.Endpoint.AbsoluteUri, target.Scopes);
-        if (directory != null) _recordPath = Path.Combine(directory, _cacheName + ".account.json");
+        if (directory == null && (options.AccountStore != null || options.CacheNameFactory != null))
+            throw new ArgumentException("Custom persistence requires ProtectedCacheDirectory.", nameof(options));
+        if (options.CacheNameFactory != null)
+        {
+            _cacheName = options.CacheNameFactory(new(target, options.Application, authority, options.TenantId, options.ClientId, redirect));
+            EntraCacheIdentity.ValidateName(_cacheName);
+            // Custom storage names never replace the security partition of token and grant bindings.
+            Partition = Metadata.Fingerprint(Partition, _cacheName);
+        }
+        else _cacheName = "Mofta7-" + Metadata.Fingerprint(Partition, target.Endpoint.AbsoluteUri, target.Scopes);
+        if (directory != null) _store = options.AccountStore ?? new FileEntraAccountStore(directory);
     }
 
     public TokenTarget Target { get; }
@@ -59,7 +76,7 @@ public sealed class EntraProvider : IInteractiveProvider
         AuthorityHost = _options.AuthorityHost,
         DisableAutomaticAuthentication = true,
         AuthenticationRecord = record,
-        TokenCachePersistenceOptions = _recordPath == null ? null : new()
+        TokenCachePersistenceOptions = _store == null ? null : new()
         {
             Name = _cacheName,
             UnsafeAllowUnencryptedStorage = false
@@ -75,30 +92,14 @@ public sealed class EntraProvider : IInteractiveProvider
     private AuthenticationRecord? ReadRecord(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (_recordPath == null) return _session?.Record;
-        try
-        {
-            using var stream = new FileStream(_recordPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            // The SDK's HomeAccountId getter assumes the record contained a non-null account ID.
-            // Treat an incomplete, oversized or malformed file like a missing selection.
-            if (stream.Length is 0 or > 65536) return null;
-            using var doc = JsonDocument.Parse(stream);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
-                !doc.RootElement.TryGetProperty("homeAccountId", out var home) || home.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(home.GetString()) ||
-                doc.RootElement.EnumerateObject().GroupBy(p => p.Name).Any(g => g.Count() > 1)) return null;
-            stream.Position = 0;
-            return AuthenticationRecord.Deserialize(stream, ct);
-        }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException
-            or FormatException or InvalidOperationException or InvalidDataException or ArgumentException)
-        {
-            return null;
-        }
+        return _store == null ? _session?.Record : _store.Read(_cacheName, ct);
     }
 
+    /// <summary>Reads the local account selection without requesting a token.</summary>
+    public Account? SelectedAccount(CancellationToken cancellationToken = default) => Validate(ReadRecord(cancellationToken));
+
     public ValueTask<Account?> GetAccountAsync(CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult(Validate(ReadRecord(cancellationToken)));
+        ValueTask.FromResult(SelectedAccount(cancellationToken));
 
     public async ValueTask<Account> SignInAsync(CancellationToken cancellationToken = default)
     {
@@ -113,28 +114,9 @@ public sealed class EntraProvider : IInteractiveProvider
         catch (Exception e) when (e is AuthenticationFailedException or MsalException) { throw Classify(e); }
         var account = Validate(record) ?? throw new Mofta7Exception(AuthError.AccountChanged);
         cancellationToken.ThrowIfCancellationRequested();
-        if (_recordPath != null) await SaveAsync(record, cancellationToken).ConfigureAwait(false);
+        if (_store != null) await _store.WriteAsync(_cacheName, record, cancellationToken).ConfigureAwait(false);
         _session = new(record, credential);
         return account;
-    }
-
-    private async Task SaveAsync(AuthenticationRecord record, CancellationToken ct)
-    {
-        // AuthenticationRecord is account-selection metadata only. Azure.Identity owns all token persistence.
-        var root = Path.GetDirectoryName(_recordPath!)!;
-        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(root);
-        else Directory.CreateDirectory(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var tmp = _recordPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            await using (var stream = new FileStream(tmp, options))
-                await record.SerializeAsync(stream, ct).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            File.Move(tmp, _recordPath!, overwrite: true);
-        }
-        finally { File.Delete(tmp); }
     }
 
     public async ValueTask<BearerToken> AcquireSilentAsync(Account account, CancellationToken cancellationToken = default)
@@ -155,7 +137,8 @@ public sealed class EntraProvider : IInteractiveProvider
         catch (Exception e) when (e is AuthenticationFailedException or MsalException) { throw Classify(e); }
     }
 
-    internal static Mofta7Exception Classify(Exception error)
+    /// <summary>Translate a wrapped Azure.Identity or MSAL failure without exposing its message or response.</summary>
+    public static Mofta7Exception Classify(Exception error)
     {
         bool interaction = false;
         Guid? correlation = null;

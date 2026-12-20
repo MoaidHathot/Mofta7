@@ -52,6 +52,7 @@ function show(data){
   }));
   const items=el('items'); items.replaceChildren();
   if(!data[tab].length)items.append(node('article',tab==='pending'?'No requests waiting for you.':tab==='grants'?'No active rules.':'No events on this page.'));
+  const signIns=new Set();
   for(const entry of data[tab]){
     const row=entry.event??entry, c=row.context, card=node('article'), heading=node('div','','row');
     const state=row.kind??row.stage??(row.sessionOnly?'This session':row.expiresAt?'Expires '+new Date(row.expiresAt).toLocaleString():'Until revoked');
@@ -63,12 +64,17 @@ function show(data){
     const actions=node('div','','actions');
     if(tab==='pending'){
       const decide=value=>act(`/requests/${row.id}/${value}`,'POST');
-      if(row.kind==='SignIn')actions.append(button('Sign in',()=>decide('sign-in'),'primary'));
+      if(row.kind==='SignIn'){
+        if(row.signingInBy)actions.append(node('span','Signing in…'));
+        else if(signIns.has(row.groupId))actions.append(node('span','Shares the sign-in above.'));
+        else actions.append(button('Sign in',()=>decide('sign-in'),'primary'));
+        signIns.add(row.groupId);
+      }
       else{actions.append(button('Allow once',()=>decide('allow-once'),'primary'));
         const r=row.remember;
         const label={Session:'this session',Duration:'for '+r.duration,Absolute:'until '+r.expiresAt,UntilRevoked:'until revoked'}[r.kind];
         if(label)actions.append(button('Remember '+label,()=>decide('remember')));}
-      actions.append(button('Deny',()=>decide('deny'),'danger'));
+      if(!row.signingInBy)actions.append(button('Deny',()=>decide('deny'),'danger'));
     }else if(tab==='grants')actions.append(button('Revoke',()=>act('/grants/'+row.id,'DELETE'),'danger'));
     if(actions.childElementCount)card.append(actions);items.append(card);
   }

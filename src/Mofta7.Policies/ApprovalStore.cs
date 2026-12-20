@@ -10,6 +10,10 @@ public sealed record ApprovalGrant(Guid Id, string Scope, AccessContext Context,
 public interface IApprovalStore
 {
     ValueTask<ApprovalGrant?> FindAsync(string scope, CancellationToken cancellationToken);
+    /// <summary>Initial lookup with full attribution, allowing a trusted store to validate an earlier scope format.
+    /// Live permits always recheck their exact current scope and grant ID via FindAsync.</summary>
+    ValueTask<ApprovalGrant?> FindForReviewAsync(ApprovalChallenge challenge, CancellationToken cancellationToken) =>
+        FindAsync(challenge.Scope, cancellationToken);
     ValueTask SaveAsync(ApprovalGrant grant, CancellationToken cancellationToken);
     ValueTask<bool> RevokeAsync(Guid id, CancellationToken cancellationToken);
     ValueTask<IReadOnlyList<ApprovalGrant>> ListAsync(CancellationToken cancellationToken);

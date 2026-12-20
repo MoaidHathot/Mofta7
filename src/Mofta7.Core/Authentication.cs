@@ -82,7 +82,7 @@ public interface IBearerSource
 public enum AuthError
 {
     AuthenticationFailed, InteractionRequired, InteractionUnavailable, PolicyBlocked, AccountChanged,
-    InvalidToken, Denied, Expired, Revoked, CapabilityDenied, TargetMismatch, DiscoveryFailed
+    InvalidToken, Denied, Expired, Revoked, CapabilityDenied, TargetMismatch, DiscoveryFailed, InteractionCancelled
 }
 
 /// <summary>Safe to report. Raw provider payloads and exception messages must stay out of this error.</summary>

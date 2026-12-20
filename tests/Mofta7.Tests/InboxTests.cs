@@ -57,6 +57,28 @@ public class InboxTests
     }
 
     [Fact]
+    public async Task CancellingARememberableReviewRetiresOnlyItsOwnChallengeImmediately()
+    {
+        using var inbox = new AuthenticationInbox();
+        var gate = new ApprovalGate(new() { Remember = RememberPolicy.For(TimeSpan.FromDays(30)) }, inbox);
+        var service = new AccessCoordinator(new(new TestIdentity()), gate);
+        using var stop = new CancellationTokenSource();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var first = service.AuthorizeAsync(Read("one"), stop.Token);
+        var stale = Assert.Single(inbox.Pending);
+        var second = service.AuthorizeAsync(Read("two"), timeout.Token);
+        Assert.Equal(2, inbox.Pending.Count);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        Assert.False(inbox.Decide(stale.Id, InboxDecision.Remember, "op"));
+        var current = Assert.Single(inbox.Pending);
+        Assert.Equal("two", current.Context.OperationId);
+        Assert.True(inbox.Decide(current.Id, InboxDecision.AllowOnce, "op"));
+        using var lease = await second;
+        Assert.Empty(await gate.ListAsync());
+    }
+
+    [Fact]
     public async Task AutoModeNeverAnswersInteractiveAuthenticationOrMandatoryReview()
     {
         var identity = new TestIdentity();

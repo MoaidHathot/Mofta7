@@ -250,21 +250,21 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
-          "Mofta7.Entra": "[0.1.0, )",
-          "Mofta7.OAuth": "[0.1.0, )",
-          "Mofta7.Sqlite": "[0.1.0, )"
+          "Mofta7.Entra": "[0.2.0, )",
+          "Mofta7.OAuth": "[0.2.0, )",
+          "Mofta7.Sqlite": "[0.2.0, )"
         }
       },
       "mofta7.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Inbox": "[0.1.0, )"
+          "Mofta7.Inbox": "[0.2.0, )"
         }
       },
       "mofta7.coordination": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.1.0, )"
+          "Mofta7.Policies": "[0.2.0, )"
         }
       },
       "mofta7.core": {
@@ -275,47 +275,47 @@
         "dependencies": {
           "Azure.Core": "[1.65.1, )",
           "Azure.Identity": "[1.21.0, )",
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.http": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.inbox": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Coordination": "[0.1.0, )"
+          "Mofta7.Coordination": "[0.2.0, )"
         }
       },
       "mofta7.mcp": {
         "type": "Project",
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.1, )",
-          "Mofta7.Coordination": "[0.1.0, )",
-          "Mofta7.Http": "[0.1.0, )"
+          "Mofta7.Coordination": "[0.2.0, )",
+          "Mofta7.Http": "[0.2.0, )"
         }
       },
       "mofta7.oauth": {
         "type": "Project",
         "dependencies": {
           "Duende.IdentityModel": "[8.1.0, )",
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.policies": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.sqlite": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.16, )",
-          "Mofta7.Inbox": "[0.1.0, )"
+          "Mofta7.Inbox": "[0.2.0, )"
         }
       },
       "Azure.Core": {

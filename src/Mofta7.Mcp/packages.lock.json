@@ -28,7 +28,7 @@
       "mofta7.coordination": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.1.0, )"
+          "Mofta7.Policies": "[0.2.0, )"
         }
       },
       "mofta7.core": {
@@ -37,13 +37,13 @@
       "mofta7.http": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.policies": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {

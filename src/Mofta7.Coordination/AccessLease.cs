@@ -24,10 +24,16 @@ public sealed class AccessLease : IBearerSource, IDisposable
     public ApprovalPermit? Permit { get; }
     public CancellationToken Lifetime => _lifetime;
 
-    public async ValueTask RequireAsync(string capability, CancellationToken cancellationToken = default)
+    public ValueTask RequireAsync(string capability, CancellationToken cancellationToken = default)
     {
         if (!Context.Capabilities.Contains(capability, StringComparer.Ordinal))
             throw new Mofta7Exception(AuthError.CapabilityDenied);
+        return EnsureActiveAsync(cancellationToken);
+    }
+
+    /// <summary>Recheck identity, grant, policy and lifetime, including during a handshake without a tool name.</summary>
+    public async ValueTask EnsureActiveAsync(CancellationToken cancellationToken = default)
+    {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
         try { await _owner.ValidateAsync(this, linked.Token).ConfigureAwait(false); }
         catch (Mofta7Exception) { Dispose(); throw; }
@@ -39,6 +45,18 @@ public sealed class AccessLease : IBearerSource, IDisposable
     /// <summary>For best-effort transport teardown. Apply all access checks, but never start a new interaction.</summary>
     public ValueTask<BearerToken> GetTokenSilentlyAsync(CancellationToken cancellationToken = default) =>
         GetTokenAsync(false, cancellationToken);
+
+    /// <summary>Integrate a trusted host transport's silent token acquisition. Bind to the supplied account and target.
+    /// Only the credential callback is retried on InteractionRequired; never send an operation in the callback.</summary>
+    public async ValueTask<BearerToken> AcquireCredentialAsync(string? capability,
+        Func<string, CancellationToken, ValueTask<BearerToken>> acquire, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(acquire);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
+        try { return await _owner.GetCredentialAsync(this, capability, true, acquire, linked.Token).ConfigureAwait(false); }
+        catch (Mofta7Exception ex) when (ex.Error is AuthError.AccountChanged or AuthError.Denied or AuthError.Revoked or AuthError.PolicyBlocked)
+        { Dispose(); throw; }
+    }
 
     private async ValueTask<BearerToken> GetTokenAsync(bool canResume, CancellationToken cancellationToken)
     {

@@ -7,7 +7,11 @@ public enum ChallengeKind { Approval, SignIn }
 public enum InboxDecision { Deny, AllowOnce, Remember, SignIn }
 
 public sealed record PendingRequest(Guid Id, DateTimeOffset Created, ChallengeKind Kind, AccessContext Context,
-    RememberPolicy Remember, bool AllowsAutomatic);
+    RememberPolicy Remember, bool AllowsAutomatic)
+{
+    public Guid GroupId { get; init; }
+    public string? SigningInBy { get; init; }
+}
 
 /// <summary>Optional, one policy per operator domain. Null means manual review.</summary>
 public interface IApprovalModeStore
@@ -25,9 +29,9 @@ public sealed record InboxOptions
 }
 
 /// <summary>Host-owned reviewer. Only trusted operators should be able to invoke its control methods.</summary>
-public sealed class AuthenticationInbox : IApprovalReviewer, ISignInHandler, IDisposable
+public sealed class AuthenticationInbox : IApprovalReviewer, IGroupedSignInHandler, IDisposable
 {
-    private sealed record Waiter(PendingRequest Item, string GroupKey, CancellationToken Token)
+    private sealed record Waiter(PendingRequest Item, string GroupKey, CancellationToken Token, SignInInteraction? Interaction)
     {
         public TaskCompletionSource<(InboxDecision Decision, string Reviewer, bool Automatic)> Reply { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -57,10 +61,15 @@ public sealed class AuthenticationInbox : IApprovalReviewer, ISignInHandler, IDi
     public bool AutoApprove { get { lock (_gate) return _automatic != null; } }
     public IReadOnlyList<PendingRequest> Pending
     {
-        get { lock (_gate) return [.. _pending.Values.Where(Live).Select(w => w.Item).OrderBy(p => p.Created)]; }
+        get
+        {
+            lock (_gate) return [.. _pending.Values.Where(Live)
+                .Select(w => w.Item with { SigningInBy = w.Interaction?.Reviewer }).OrderBy(p => p.Created)];
+        }
     }
 
-    private static bool Live(Waiter waiter) => !waiter.Token.IsCancellationRequested && !waiter.Reply.Task.IsCompleted;
+    private static bool Live(Waiter waiter) => !waiter.Token.IsCancellationRequested && !waiter.Reply.Task.IsCompleted &&
+        waiter.Interaction?.IsCompleted != true;
 
     public async Task<ApprovalAnswer> ReviewAsync(ApprovalChallenge challenge, CancellationToken cancellationToken)
     {
@@ -82,16 +91,28 @@ public sealed class AuthenticationInbox : IApprovalReviewer, ISignInHandler, IDi
     {
         var item = new PendingRequest(Guid.NewGuid(), _options.Clock.GetUtcNow(), ChallengeKind.SignIn,
             context, RememberPolicy.Disabled, false);
-        var reply = await WaitAsync(item, context.Binding, cancellationToken).ConfigureAwait(false);
+        // Non-participant calls are independent confirmations, even when targets share a binding.
+        var reply = await WaitAsync(item, item.Id.ToString("N"), cancellationToken).ConfigureAwait(false);
         if (reply.Decision == InboxDecision.Deny)
             await LogAsync(new(_options.Clock.GetUtcNow(), AccessStage.Reviewed, context, ApprovalDecision.Deny, reply.Reviewer)).ConfigureAwait(false);
         return new(reply.Decision == InboxDecision.SignIn, reply.Reviewer);
     }
 
-    private async Task<(InboxDecision Decision, string Reviewer, bool Automatic)> WaitAsync(
-        PendingRequest item, string group, CancellationToken ct)
+    async Task IGroupedSignInHandler.ParticipateAsync(AccessContext context, SignInInteraction interaction, CancellationToken ct)
     {
-        var w = new Waiter(item, group, ct);
+        var item = new PendingRequest(Guid.NewGuid(), _options.Clock.GetUtcNow(), ChallengeKind.SignIn,
+            context, RememberPolicy.Disabled, false);
+        var reply = await WaitAsync(item, interaction.Id.ToString("N"), ct, interaction).ConfigureAwait(false);
+        if (reply.Decision != InboxDecision.Deny) return;
+        await LogAsync(new(_options.Clock.GetUtcNow(), AccessStage.Reviewed, context, ApprovalDecision.Deny, reply.Reviewer)
+        { GroupId = interaction.Id }).ConfigureAwait(false);
+        throw new Mofta7Exception(AuthError.Denied);
+    }
+
+    private async Task<(InboxDecision Decision, string Reviewer, bool Automatic)> WaitAsync(
+        PendingRequest item, string group, CancellationToken ct, SignInInteraction? interaction = null)
+    {
+        Waiter w;
         bool first;
         lock (_gate)
         {
@@ -99,29 +120,58 @@ public sealed class AuthenticationInbox : IApprovalReviewer, ISignInHandler, IDi
             ct.ThrowIfCancellationRequested();
             if (item.AllowsAutomatic && _automatic != null) return (InboxDecision.AllowOnce, _automatic, true);
             if (_pending.Values.Count(Live) >= _options.Capacity) throw new Mofta7Exception(AuthError.Denied);
-            first = !_pending.Values.Any(p => p.Item.Kind == item.Kind && p.GroupKey == group && Live(p));
+            var peer = _pending.Values.FirstOrDefault(p => p.Item.Kind == item.Kind && p.GroupKey == group && Live(p));
+            first = peer == null && interaction?.Reviewer == null;
+            item = item with { GroupId = interaction?.Id ?? peer?.Item.GroupId ?? Guid.NewGuid() };
+            w = new(item, group, ct, interaction);
             _pending.Add(item.Id, w);
         }
         try
         {
             using var registration = ct.Register(() => w.Reply.TrySetCanceled(ct));
             if (item.Kind == ChallengeKind.Approval)
-                await LogAsync(new(item.Created, AccessStage.AwaitingApproval, item.Context)).ConfigureAwait(false);
+                await LogAsync(new(item.Created, AccessStage.AwaitingApproval, item.Context) { GroupId = item.GroupId }).ConfigureAwait(false);
             if (first && Live(w))
                 foreach (var sink in _notifications)
                     sink.TryNotify(new(item.Id, item.Kind, item.Created));
-            return await w.Reply.Task.ConfigureAwait(false);
+            if (interaction == null) return await w.Reply.Task.ConfigureAwait(false);
+            await Task.WhenAny(w.Reply.Task, interaction.Started).ConfigureAwait(false);
+            if (w.Reply.Task.IsCompleted) return await w.Reply.Task.ConfigureAwait(false);
+            await interaction.Started.ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            await LogAsync(new(_options.Clock.GetUtcNow(), AccessStage.SigningIn, item.Context, Reviewer: interaction.Reviewer)
+            { GroupId = item.GroupId }).ConfigureAwait(false);
+            await Task.WhenAny(w.Reply.Task, interaction.Completion).ConfigureAwait(false);
+            if (w.Reply.Task.IsCompleted) return await w.Reply.Task.ConfigureAwait(false);
+            var answer = await interaction.Completion.ConfigureAwait(false);
+            return (InboxDecision.SignIn, answer.Reviewer, false);
         }
         finally { lock (_gate) _pending.Remove(item.Id); }
     }
 
     /// <summary>A challenge ID is unique even when reauthentication occurs during the same operation.</summary>
-    public bool Decide(Guid id, InboxDecision decision, string reviewer)
+    public bool Decide(Guid id, InboxDecision decision, string reviewer) =>
+        TryDecide(id, decision, reviewer, default, out _);
+
+    /// <summary>Accept a decision and optionally follow the provider interaction. Only tracked sign-in has a completion task.</summary>
+    public bool TryDecide(Guid id, InboxDecision decision, string reviewer, CancellationToken interactionCancellation,
+        out Task<SignInAnswer>? completion)
     {
+        completion = null;
         Metadata.Required(reviewer);
         lock (_gate)
         {
             if (!_pending.TryGetValue(id, out var w) || !Live(w)) return false;
+            if (w.Interaction is { } interaction)
+            {
+                if (interaction.Reviewer != null) return false;
+                if (decision == InboxDecision.SignIn)
+                {
+                    if (!interaction.TryStart(reviewer, interactionCancellation)) return false;
+                    completion = interaction.Completion;
+                    return true;
+                }
+            }
             bool valid = decision switch
             {
                 InboxDecision.Deny => true,

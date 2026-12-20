@@ -8,7 +8,7 @@ using Mofta7.Policies;
 namespace Mofta7.Sqlite;
 
 /// <summary>Owns a private data directory for one operator domain. Only approval and audit metadata are persisted here.</summary>
-public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLog, IDisposable
+public sealed partial class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLog, IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -20,9 +20,15 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
     private readonly TimeProvider _clock;
     private bool _disposed;
 
-    public SqliteJournal(string directory, TimeProvider? clock = null)
+    public SqliteJournal(string directory, TimeProvider? clock = null) : this(directory, "mofta7.db", clock) { }
+
+    /// <summary>Open an existing host database in a private single-owner directory.</summary>
+    public SqliteJournal(string directory, string fileName, TimeProvider? clock)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        if (string.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".db", StringComparison.OrdinalIgnoreCase) ||
+            !fileName.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            throw new ArgumentException("Specify a database file name without a path.", nameof(fileName));
         _clock = clock ?? TimeProvider.System;
         var root = Path.GetFullPath(directory);
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(root);
@@ -30,7 +36,7 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         _owner = new FileStream(Path.Combine(root, "owner.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         _db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(root, "mofta7.db"),
+            DataSource = Path.Combine(root, fileName),
             Pooling = false
         }.ToString());
         try
@@ -42,6 +48,7 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
                 CREATE INDEX IF NOT EXISTS audit_by_attempt ON audit(attempt,seq);
                 CREATE TABLE IF NOT EXISTS grants(scope TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, grant_json TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS modes(seq INTEGER PRIMARY KEY, at TEXT NOT NULL, enabled INTEGER NOT NULL, reviewer TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS mofta7_imports(name TEXT PRIMARY KEY);
                 """);
             schema.ExecuteNonQuery();
             RecoverInterrupted();
@@ -63,8 +70,10 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         // The only live waiters were owned by the previous process. Never rehydrate a challenge or accept a stale answer.
         using var query = Command("""
             SELECT event FROM audit WHERE seq IN (SELECT MAX(seq) FROM audit WHERE attempt IS NOT NULL GROUP BY attempt)
-            AND json_extract(event,'$.stage') IN ('Checking','AwaitingSignIn','SigningIn','SignedIn','Evaluating',
-              'AwaitingApproval','Reviewed','Approved','TokenRequested','Discovering','Invoking')
+            AND (json_extract(event,'$.stage') IN ('Checking','AwaitingSignIn','SigningIn','SignedIn','Evaluating',
+              'AwaitingApproval','Reviewed','Approved','TokenRequested','Validating','Discovering','Invoking')
+              OR (json_extract(event,'$.stage')='TokenAcquired' AND json_extract(event,'$.context.created') IS NOT NULL
+                AND json_extract(event,'$.context.parentRequestId') IS NULL))
             """);
         var unfinished = new List<AuditEvent>();
         using (var reader = query.ExecuteReader())
@@ -72,10 +81,11 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         foreach (var item in unfinished) Append(item with { At = _clock.GetUtcNow(), Stage = AccessStage.Interrupted });
     }
 
-    private void Append(AuditEvent entry)
+    private void Append(AuditEvent entry, SqliteTransaction? transaction = null, long? sequence = null)
     {
-        using var cmd = Command("INSERT INTO audit(attempt,event) VALUES($attempt,$event)",
+        using var cmd = Command("INSERT INTO audit(seq,attempt,event) VALUES($seq,$attempt,$event)", ("$seq", sequence),
             ("$attempt", (entry.ActivityId ?? entry.Context?.RequestId)?.ToString("N")), ("$event", JsonSerializer.Serialize(entry, Json)));
+        cmd.Transaction = transaction;
         cmd.ExecuteNonQuery();
     }
 
@@ -125,11 +135,13 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
     public ValueTask<ApprovalGrant?> FindAsync(string scope, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        lock (_gate)
-        {
-            using var query = Command("SELECT grant_json FROM grants WHERE scope=$scope", ("$scope", scope));
-            return ValueTask.FromResult(query.ExecuteScalar() is string json ? JsonSerializer.Deserialize<ApprovalGrant>(json, Json) : null);
-        }
+        lock (_gate) return ValueTask.FromResult(Find(scope));
+    }
+
+    private ApprovalGrant? Find(string scope)
+    {
+        using var query = Command("SELECT grant_json FROM grants WHERE scope=$scope", ("$scope", scope));
+        return query.ExecuteScalar() is string json ? JsonSerializer.Deserialize<ApprovalGrant>(json, Json) : null;
     }
 
     public ValueTask SaveAsync(ApprovalGrant grant, CancellationToken cancellationToken = default)
@@ -154,6 +166,24 @@ public sealed class SqliteJournal : IApprovalStore, IApprovalModeStore, IAuditLo
         {
             using var cmd = Command("DELETE FROM grants WHERE id=$id", ("$id", id.ToString("N")));
             return ValueTask.FromResult(cmd.ExecuteNonQuery() == 1);
+        }
+    }
+
+    /// <summary>Revoke a durable grant and record the reviewer and original attribution in the same transaction.</summary>
+    public bool RevokeWithAudit(Guid id, string reviewer)
+    {
+        Metadata.Required(reviewer);
+        lock (_gate)
+        {
+            using var tx = _db.BeginTransaction();
+            using var cmd = Command("DELETE FROM grants WHERE id=$id RETURNING grant_json", ("$id", id.ToString("N")));
+            cmd.Transaction = tx;
+            if (cmd.ExecuteScalar() is not string data) return false;
+            var grant = JsonSerializer.Deserialize<ApprovalGrant>(data, Json)!;
+            Append(new(_clock.GetUtcNow(), AccessStage.GrantRevoked, grant.Context, Reviewer: reviewer, GrantId: id)
+            { GrantRequestId = grant.Context.RequestId }, tx);
+            tx.Commit();
+            return true;
         }
     }
 

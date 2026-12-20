@@ -14,6 +14,7 @@ Mofta7 (Arabic for *key*) helps a host acquire tokens, pause work for an operato
 - [GitHub Copilot SDK + Microsoft 365](https://github.com/MoaidHathot/Mofta7/tree/main/samples/M365Agent): choose Calendar, Copilot, Me, Mail, Teams or hosted Work IQ. Run `--check` to verify discovery before using a model.
 - [Local access broker](https://github.com/MoaidHathot/Mofta7/tree/main/samples/AccessBroker): run a browser inbox and a separate HTTP client with synthetic data, then opt in to a Work IQ profile lookup.
 - [Integration guide](https://github.com/MoaidHathot/Mofta7/blob/main/docs/integration.md): provider contracts, policies, lifetimes, UI, audit and trust boundaries.
+- [Existing hosts](https://github.com/MoaidHathot/Mofta7/blob/main/docs/host-integration.md): preserve a protected cache, migrate approvals and audit history, track grouped sign-in participants and validate a connection before admission.
 
 ## Authentication alone
 

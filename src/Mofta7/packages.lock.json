@@ -153,7 +153,7 @@
       "mofta7.coordination": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.1.0, )"
+          "Mofta7.Policies": "[0.2.0, )"
         }
       },
       "mofta7.core": {
@@ -164,33 +164,33 @@
         "dependencies": {
           "Azure.Core": "[1.65.1, )",
           "Azure.Identity": "[1.21.0, )",
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.inbox": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Coordination": "[0.1.0, )"
+          "Mofta7.Coordination": "[0.2.0, )"
         }
       },
       "mofta7.oauth": {
         "type": "Project",
         "dependencies": {
           "Duende.IdentityModel": "[8.1.0, )",
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.policies": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.sqlite": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.16, )",
-          "Mofta7.Inbox": "[0.1.0, )"
+          "Mofta7.Inbox": "[0.2.0, )"
         }
       },
       "Azure.Core": {

@@ -85,8 +85,10 @@ public sealed class ApprovalGate
         await _serial.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var saved = await store.FindAsync(scope, cancellationToken).ConfigureAwait(false);
-            if (saved != null && saved.Scope == scope && saved.SessionOnly == session && saved.IsActive(_clock.GetUtcNow()))
+            var saved = await store.FindForReviewAsync(challenge, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (saved != null && saved.Scope == scope && saved.SessionOnly == session && saved.IsActive(_clock.GetUtcNow()) &&
+                saved.Context.Account != null && Scope(saved.Context, lifetime) == scope)
                 return Permit(context, ApprovalDecision.SavedGrant, saved.Reviewer, saved);
             if (!_groups.TryGetValue(scope, out group!)) _groups.Add(scope, group = new());
             group.Waiting++;
@@ -100,8 +102,10 @@ public sealed class ApprovalGate
             // denial, it must be allowed to finish recording it even when another caller saves first.
             var review = ReviewAsync(challenge, pending.Token, cancellationToken);
             await Task.WhenAny(review, group.Saved.Task).ConfigureAwait(false);
+            // WaitAsync can finish inline on caller cancellation before the linked source's callback runs.
+            // Retire the challenge explicitly; disposing the link first would leave the reviewer waiting.
+            if (!review.IsCompleted || cancellationToken.IsCancellationRequested) await pending.CancelAsync().ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (!review.IsCompleted) await pending.CancelAsync().ConfigureAwait(false);
             ApprovalAnswer answer;
             try { answer = await review.ConfigureAwait(false); }
             catch (OperationCanceledException ex) when (group.Saved.Task.IsCompletedSuccessfully &&

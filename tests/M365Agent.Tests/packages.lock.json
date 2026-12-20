@@ -161,14 +161,14 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Copilot.SDK": "[2.0.12, )",
-          "Mofta7.Entra": "[0.1.0, )",
-          "Mofta7.Mcp": "[0.1.0, )"
+          "Mofta7.Entra": "[0.2.0, )",
+          "Mofta7.Mcp": "[0.2.0, )"
         }
       },
       "mofta7.coordination": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Policies": "[0.1.0, )"
+          "Mofta7.Policies": "[0.2.0, )"
         }
       },
       "mofta7.core": {
@@ -179,27 +179,27 @@
         "dependencies": {
           "Azure.Core": "[1.65.1, )",
           "Azure.Identity": "[1.21.0, )",
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.http": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "mofta7.mcp": {
         "type": "Project",
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.1, )",
-          "Mofta7.Coordination": "[0.1.0, )",
-          "Mofta7.Http": "[0.1.0, )"
+          "Mofta7.Coordination": "[0.2.0, )",
+          "Mofta7.Http": "[0.2.0, )"
         }
       },
       "mofta7.policies": {
         "type": "Project",
         "dependencies": {
-          "Mofta7.Core": "[0.1.0, )"
+          "Mofta7.Core": "[0.2.0, )"
         }
       },
       "Azure.Core": {
